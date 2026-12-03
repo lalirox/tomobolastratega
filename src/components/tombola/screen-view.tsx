@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ListOrdered, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { Download, ListOrdered, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle'
 import {
   AlertDialog,
@@ -16,6 +16,7 @@ import { useTombola } from '@/hooks/use-tombola'
 import type { Phase } from '@/lib/tombola'
 import { decidePresentation } from '@/lib/tombola-present'
 import { defOf } from '@/lib/tombolas'
+import { construirRegistroMd, descargarArchivo } from '@/lib/registro-export'
 import { TAMANO_MEDALLON, TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
 import { Drum } from '@/components/tombola/drum'
 import { HistoryGrid } from '@/components/tombola/history-grid'
@@ -325,6 +326,15 @@ export function ScreenView() {
   const esRegistro = def.asignable === true
   const asignados = Object.values(state.asignaciones[state.tombola] ?? {}).filter((x) => x.nombre)
     .length
+  // Registro de números (herramienta interna) para exportarlo
+  const registroNumeros = state.asignaciones['asignar'] ?? {}
+  const registradosTotal = Object.values(registroNumeros).filter((x) => x.nombre).length
+  const exportarRegistro = () => {
+    const md = construirRegistroMd(registroNumeros, defOf('asignar').entradas.length)
+    const fecha = new Date().toISOString().slice(0, 10)
+    descargarArchivo(`registro-numeros-${fecha}.md`, md)
+  }
+
   // Lista legible "número — nombre" para el panel izquierdo del registro
   const registroNombres = esRegistro
     ? Object.fromEntries(
@@ -453,6 +463,24 @@ export function ScreenView() {
               />
               <span className="hidden md:inline">{connected ? 'Tómbola conectada' : 'Reconectando...'}</span>
             </span>
+
+            {/* Exportar el registro de números (quién tiene cada número) */}
+            <button
+              type="button"
+              onClick={exportarRegistro}
+              disabled={registradosTotal === 0}
+              className="inline-flex items-center gap-2 rounded-md border-2 border-[#8a6a1c] bg-[#2b1a0c] px-3 py-1.5 font-elite text-sm text-[#e8c877] shadow transition hover:bg-[#3b2314] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              aria-label="Exportar el registro de números a un archivo Markdown"
+              title="Descarga un .md con quién tiene cada número"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Exportar registro</span>
+              {registradosTotal > 0 && (
+                <span className="rounded-full bg-[#8a6a1c] px-1.5 text-[10px] font-bold text-[#2b1a0c]">
+                  {registradosTotal}
+                </span>
+              )}
+            </button>
 
             <Toggle
               pressed={!muted}

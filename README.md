@@ -34,6 +34,10 @@ con **Editar** en cada renglón y **CSV** para descargarla. En la pantalla
 grande el panel izquierdo muestra esa misma lista completa ("#n — nombre" o
 "sin asignar") mientras esa tómbola está activa.
 
+Para **exportar**: en la pantalla grande, el botón **Exportar registro** de
+la cabecera descarga un `.md` (texto plano) con la tabla de asignados, el
+total y los números que faltan por asignar.
+
 A propósito, **las rifas de premios no permiten escribir nombres**: el
 sistema rechaza esa acción, para que nadie pueda pensar que se asigna el
 premio a dedo.

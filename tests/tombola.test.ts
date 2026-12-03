@@ -24,6 +24,7 @@ import { applyGameAction, withState, type StateStore } from '../src/lib/tombola-
 import { decidePresentation } from '../src/lib/tombola-present'
 import { diagnoseStore, evalBody } from '../src/lib/tombola-store'
 import { TOMBOLAS, defOf } from '../src/lib/tombolas'
+import { construirRegistroMd } from '../src/lib/registro-export'
 import type { GameState } from '../src/lib/tombola'
 
 const T = 1_700_000_000_000
@@ -371,6 +372,41 @@ describe('tómbolas', () => {
     const res = applyAction(state, 'setTombola', { tombola: 'inventada' }, T)
     expect(res.result).toBe('busy')
     expect(res.state.tombola).toBe(state.tombola)
+  })
+})
+
+// ───────────────────────── exportación ─────────────────────────
+describe('exportar el registro', () => {
+  test('arma una tabla ordenada con los números asignados', () => {
+    const md = construirRegistroMd(
+      {
+        '17': { nombre: 'ANA LAURA GUTIERREZ' },
+        '4': { nombre: 'PEDRO HERNANDEZ' },
+        '73': { nombre: 'JOSE IGA' },
+      },
+      100,
+      new Date('2026-12-20T18:00:00Z'),
+    )
+    expect(md).toContain('# Registro de números')
+    expect(md).toContain('Registrados: **3** de 100')
+    // ordenado por número, no por orden de captura
+    const pos4 = md.indexOf('| 4 | PEDRO HERNANDEZ |')
+    const pos17 = md.indexOf('| 17 | ANA LAURA GUTIERREZ |')
+    expect(pos4).toBeGreaterThan(-1)
+    expect(pos17).toBeGreaterThan(pos4)
+    expect(md).toContain('Sin asignar (97):')
+  })
+
+  test('sin registros avisa y no lista números sin asignar', () => {
+    const md = construirRegistroMd({}, 100, new Date('2026-12-20T18:00:00Z'))
+    expect(md).toContain('Registrados: **0** de 100')
+    expect(md).toContain('Todavía no hay números registrados')
+    expect(md).not.toContain('Sin asignar')
+  })
+
+  test('escapa las barras del nombre para no romper la tabla', () => {
+    const md = construirRegistroMd({ '7': { nombre: 'A|B' } }, 100, new Date('2026-12-20T18:00:00Z'))
+    expect(md).toContain('| 7 | A\\|B |')
   })
 })
 
