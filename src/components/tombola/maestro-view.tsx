@@ -62,7 +62,7 @@ export function MaestroView() {
   const drawnSet = new Set(state.drawn)
 
   const addNumber = (n: number) => {
-    if (drawnSet.has(n) || queue.includes(n)) return
+    if (drawnSet.has(String(n)) || queue.includes(n)) return
     primeAudio()
     playClick()
     try {
@@ -263,7 +263,7 @@ export function MaestroView() {
         <h2 className="mb-2 px-1 font-rye text-lg text-[#f3d27a]">Números del 1 al 100</h2>
         <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
           {Array.from({ length: 100 }, (_, idx) => idx + 1).map((n) => {
-            const isDrawn = drawnSet.has(n)
+            const isDrawn = drawnSet.has(String(n))
             const order = queue.indexOf(n)
             const isQueued = order >= 0
             if (isDrawn) {

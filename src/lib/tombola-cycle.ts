@@ -13,6 +13,7 @@
 // pantalla, nunca se traga y se ve otro en su lugar.
 // ─────────────────────────────────────────────────────────────
 import { INITIAL_STATE, type GameState } from './tombola'
+import { DEFAULT_TOMBOLA, defOf, existeTombola } from './tombolas'
 import {
   advance,
   applyAction,
@@ -43,21 +44,47 @@ export function parseState(raw: string | null): GameState {
       typeof parsed === 'object' &&
       typeof parsed.phase === 'string' &&
       Array.isArray(parsed.drawn) &&
-      Array.isArray(parsed.fixedQueue) &&
       typeof parsed.alertSeq === 'number' &&
       typeof parsed.lockSeq === 'number'
     ) {
-      // Los contadores se fuerzan a número porque de ellos dependen los
-      // overlays (alerta, bloqueo y número cantado).
+      // Tómbola activa: si el id guardado ya no existe, la primera
+      const tombola =
+        typeof parsed.tombola === 'string' && existeTombola(parsed.tombola)
+          ? parsed.tombola
+          : DEFAULT_TOMBOLA
+      const def = defOf(tombola)
+      // Estados viejos guardaban los números como number[]: se pasan a string
+      const drawn = (Array.isArray(parsed.drawn) ? parsed.drawn : []).map(String)
+      const progress =
+        parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {}
+
       return {
         ...INITIAL_STATE,
         ...parsed,
+        tombola,
+        drawn,
+        lastNumber: parsed.lastNumber == null ? null : String(parsed.lastNumber),
+        // total/remaining siempre derivados de la tómbola activa
+        total: def.entradas.length,
+        remaining: Math.max(0, def.entradas.length - drawn.length),
+        // Los contadores se fuerzan a número porque de ellos dependen los
+        // overlays (alerta, bloqueo y entrada cantada).
         alertSeq: typeof parsed.alertSeq === 'number' ? parsed.alertSeq : 0,
         lockSeq: typeof parsed.lockSeq === 'number' ? parsed.lockSeq : 0,
         // Estado viejo sin `locked`: la pantalla arranca despierta.
         locked: parsed.locked === true,
         revealSeq: typeof parsed.revealSeq === 'number' ? parsed.revealSeq : 0,
         phaseStart: typeof parsed.phaseStart === 'number' ? parsed.phaseStart : 0,
+        fixedQueue: Array.isArray(parsed.fixedQueue)
+          ? parsed.fixedQueue.filter((n) => Number.isInteger(n))
+          : [],
+        progress,
+        premio: typeof parsed.premio === 'string' ? parsed.premio : null,
+        premiosUsados:
+          parsed.premiosUsados && typeof parsed.premiosUsados === 'object'
+            ? parsed.premiosUsados
+            : {},
+        ultimoPremio: typeof parsed.ultimoPremio === 'string' ? parsed.ultimoPremio : null,
       }
     }
   } catch {
@@ -120,7 +147,7 @@ export async function withState(
 export async function applyGameAction(
   store: StateStore,
   action: ActionName,
-  payload: { numbers?: unknown } = {},
+  payload: { numbers?: unknown; tombola?: unknown; premio?: unknown } = {},
   now: () => number = Date.now,
 ): Promise<{ result: ActionResult; state: GameState }> {
   return withState(

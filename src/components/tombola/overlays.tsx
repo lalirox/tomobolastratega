@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import { BrandY, StrategaLogo } from '@/components/tombola/brand'
 import { Confetti } from '@/components/tombola/confetti'
+import { TAMANO_OVERLAY, tamanoEntrada } from '@/lib/entrada-ui'
 
 // ─────────────────────────────────────────────────────────────
 // Overlays de pantalla completa:
@@ -41,9 +42,14 @@ export function AlertOverlay() {
 }
 
 interface WinnerOverlayProps {
-  number: number
+  /** Lo que salió: un número ("7") o un nombre ("ANA LAURA GUTIERREZ") */
+  entrada: string
   round: number
   remaining: number
+  /** Premio en especie que se entrega con esta entrada (si aplica) */
+  premio?: string | null
+  /** Texto de la tómbola activa, para el pie */
+  rifa?: string
   /** Avisa a la pantalla que se cerró (toque o auto) para desmontarlo */
   onClose: () => void
 }
@@ -56,7 +62,14 @@ interface WinnerOverlayProps {
  * anfitrión manda una alerta durante 'revealed', al terminar NO
  * vuelve a aparecer.
  */
-export function WinnerOverlay({ number, round, remaining, onClose }: WinnerOverlayProps) {
+export function WinnerOverlay({
+  entrada,
+  round,
+  remaining,
+  premio = null,
+  rifa,
+  onClose,
+}: WinnerOverlayProps) {
   // Ref siempre fresco para usarlo en el timer sin re-crear el efecto
   const closeRef = useRef(onClose)
   useEffect(() => {
@@ -73,7 +86,7 @@ export function WinnerOverlay({ number, round, remaining, onClose }: WinnerOverl
     <div
       className="animate-fade-in fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-[#070402]/[.97]"
       role="dialog"
-      aria-label={`Número ganador: ${number}`}
+      aria-label={`Ganador: ${entrada}`}
       onClick={() => closeRef.current()}
     >
       {/* Rayos dorados girando detrás del número */}
@@ -89,30 +102,35 @@ export function WinnerOverlay({ number, round, remaining, onClose }: WinnerOverl
           El centrado es con inset-0 + m-auto para que la animación de
           escala no pise el transform. */}
       <div
-        key={`flash-${number}`}
+        key={`flash-${entrada}`}
         aria-hidden="true"
         className="animate-flash-burst pointer-events-none absolute inset-0 m-auto h-[70vmin] w-[70vmin] rounded-full bg-[radial-gradient(circle,rgba(255,250,235,.9)_0%,rgba(243,210,122,.45)_40%,transparent_70%)]"
       />
       <div
-        key={`ring-${number}`}
+        key={`ring-${entrada}`}
         aria-hidden="true"
         className="animate-ring-burst pointer-events-none absolute inset-0 m-auto h-[62vmin] w-[62vmin] rounded-full border-[10px] border-[#f3d27a] shadow-[0_0_70px_rgba(243,210,122,.75)]"
       />
 
-      {/* Confeti del anuncio (delante del número, sin taparlo del todo) */}
-      <Confetti seed={number} />
+      {/* Confeti del anuncio (delante de la entrada, sin taparla del todo) */}
+      <Confetti seed={entrada.length * 31 + entrada.charCodeAt(0)} />
 
       <div className="relative z-10 flex flex-col items-center gap-1 text-center sm:gap-2">
         <StrategaLogo className="h-16 w-16 animate-winner-pop object-contain drop-shadow-[0_0_30px_rgba(232,200,119,.6)] sm:h-24 sm:w-24" />
         <p className="mt-1 font-elite text-[clamp(12px,2.2vw,26px)] font-bold uppercase tracking-[0.5em] text-[#d8b45a] drop-shadow-[0_0_18px_rgba(201,162,39,.5)]">
-          ★ Número ganador ★
+          ★ Ganador ★
         </p>
         <p
-          key={number}
-          className="animate-winner-pop font-rye text-[clamp(130px,30vw,480px)] leading-[0.9] text-[#f3d27a] drop-shadow-[0_0_70px_rgba(201,162,39,.55)]"
+          key={entrada}
+          className={`animate-winner-pop max-w-[92vw] break-words font-rye text-[#f3d27a] drop-shadow-[0_0_70px_rgba(201,162,39,.55)] ${TAMANO_OVERLAY[tamanoEntrada(entrada)]}`}
         >
-          {number}
+          {entrada}
         </p>
+        {premio && (
+          <p className="animate-pop mt-1 rounded-full border-2 border-[#c9a227] bg-[#2b1a0c]/80 px-5 py-1 font-elite text-[clamp(14px,2.4vw,30px)] font-bold uppercase tracking-[0.2em] text-[#f3d27a]">
+            🎁 {premio}
+          </p>
+        )}
         <p className="animate-pop font-rye text-[clamp(30px,6.5vw,88px)] leading-tight text-[#e8c877] drop-shadow-[0_0_28px_rgba(201,162,39,.45)]">
           POSADA 2026
         </p>
@@ -120,7 +138,7 @@ export function WinnerOverlay({ number, round, remaining, onClose }: WinnerOverl
           ¡MUCHAS FELICIDADES!
         </p>
         <p className="mt-1 font-elite text-[clamp(11px,1.8vw,20px)] tracking-[0.28em] text-[#c9a97a]">
-          RONDA #{round} · QUEDAN {remaining} BOLAS
+          {rifa ? `${rifa} · ` : ''}RONDA #{round} · QUEDAN {remaining}
         </p>
         <p className="mt-2 font-elite text-[10px] tracking-[0.3em] text-white/45 sm:text-xs">
           TOCA LA PANTALLA PARA CONTINUAR

@@ -1,11 +1,14 @@
 // ─────────────────────────────────────────────────────────────
-// Motor del juego de la tómbola — funciones puras basadas en TIEMPO.
-// Portado del servicio socket.io (mini-services) para correr dentro
-// de una API route de Vercel, donde no hay procesos persistentes ni
-// timers entre peticiones: el estado avanza calculando el tiempo
-// transcurrido de la fase actual en cada lectura/escritura.
+// Motor del juego — funciones puras basadas en TIEMPO.
+//
+// El estado lleva `phaseStart` (epoch ms) y cada lectura calcula la fase
+// según el tiempo; sin timers entre peticiones (ideal serverless).
+//
+// Es genérico sobre la tómbola activa: sale un número ("1".."100") o un
+// nombre, según la lista de src/lib/tombolas.ts.
 // ─────────────────────────────────────────────────────────────
 import type { GameState } from './tombola'
+import { DEFAULT_TOMBOLA, defOf, existeTombola } from './tombolas'
 
 export const TOTAL_NUMBERS = 100
 export const COUNTDOWN_FROM = 5
@@ -15,50 +18,65 @@ export const SPIN_MS = 1900
 // Duración de la sirena visual/sonora cuando el anfitrión manda la alerta
 export const ALERT_MS = 3500
 
-export type ActionName = 'press' | 'alert' | 'lock' | 'unlock' | 'toggleLock' | 'reset' | 'setQueue'
-export type ActionResult = 'ok' | 'busy' | 'empty'
+export type ActionName =
+  | 'press'
+  | 'alert'
+  | 'lock'
+  | 'unlock'
+  | 'toggleLock'
+  | 'reset'
+  | 'setQueue'
+  | 'setTombola'
+  | 'setPremio'
+
+/** 'sin-premio': la tómbola de especie exige elegir premio antes de cantar */
+export type ActionResult = 'ok' | 'busy' | 'empty' | 'sin-premio'
 
 export interface ActionPayload {
   numbers?: unknown
+  tombola?: unknown
+  premio?: unknown
 }
 
 /** Estado inicial de una ronda nueva */
 export function freshState(): GameState {
+  const def = defOf(DEFAULT_TOMBOLA)
   return {
     phase: 'idle',
     countdown: 0,
     drawn: [],
     lastNumber: null,
-    remaining: TOTAL_NUMBERS,
-    total: TOTAL_NUMBERS,
+    remaining: def.entradas.length,
+    total: def.entradas.length,
     alertSeq: 0,
     lockSeq: 0,
     locked: false,
     revealSeq: 0,
     fixedQueue: [],
     phaseStart: 0,
+    tombola: DEFAULT_TOMBOLA,
+    progress: {},
+    premio: null,
+    premiosUsados: {},
+    ultimoPremio: null,
   }
 }
 
 /**
- * Elige la bola que sale del tambor de forma DETERMINISTA: la misma
- * semilla produce siempre el mismo número.
- *
- * Antes se usaba Math.random() y el motor NO era puro: si la pantalla
- * grande y el celular consultaban el estado en el mismo instante, cada
- * petición calculaba un número distinto y el cliente podía ver un número
- * que no era el que quedó guardado (la siguiente consulta mostraba otro).
- * Con la semilla derivada del propio estado, dos peticiones que leen lo
- * mismo eligen SIEMPRE la misma bola, y el CAS deja una sola versión
- * buena en el almacén.
+ * Elige la entrada de forma DETERMINISTA: la misma semilla produce siempre
+ * la misma. Así, si la pantalla y el celular consultan a la vez, ambos
+ * calculan lo mismo y el CAS deja una sola versión buena en el almacén.
  */
-function pickFromPool(pool: number[], seed: number): number {
-  if (pool.length === 0) return 0
-  // Mezcla FNV-1a con finalizador tipo murmur3: reparto uniforme y
-  // dependiente de todos los números que quedan en el tambor.
+function pickFromPool(pool: string[], seed: number): string {
+  // Mezcla FNV-1a sobre los caracteres de cada entrada + finalizador
   let h = seed >>> 0
   for (let i = 0; i < pool.length; i++) {
-    h = (h ^ pool[i]) >>> 0
+    const s = pool[i]
+    for (let c = 0; c < s.length; c++) {
+      h = (h ^ s.charCodeAt(c)) >>> 0
+      h = Math.imul(h, 0x01000193) >>> 0
+    }
+    h = (h ^ (i + 1)) >>> 0
     h = Math.imul(h, 0x01000193) >>> 0
   }
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0
@@ -70,10 +88,9 @@ function pickFromPool(pool: number[], seed: number): number {
 
 /**
  * Avanza el estado según el reloj (transiciones automáticas):
- *  · countdown 5→0 (6 s)  →  spinning (1.9 s)  →  revealed (bola cantada)
+ *  · countdown 5→0 (6 s)  →  spinning (1.9 s)  →  revealed (entrada cantada)
  *  · alert (3.5 s)        →  idle
- * Es una función pura: devuelve el MISMO objeto si no cambió nada, o uno
- * nuevo cuando la fase avanza (incluida la materialización del número).
+ * Función pura: devuelve el MISMO objeto si no cambió nada.
  */
 export function advance(state: GameState, now: number): GameState {
   if (state.phase === 'countdown') {
@@ -83,7 +100,6 @@ export function advance(state: GameState, now: number): GameState {
       if (countdown === state.countdown) return state
       return { ...state, countdown }
     }
-    // Cuenta terminada: el tambor gira
     return advance(
       { ...state, phase: 'spinning', countdown: 0, phaseStart: state.phaseStart + COUNTDOWN_MS },
       now,
@@ -92,44 +108,52 @@ export function advance(state: GameState, now: number): GameState {
 
   if (state.phase === 'spinning') {
     if (now - state.phaseStart < SPIN_MS) return state
-    // La bola cae: sale el siguiente número de la lista del jefe si la
-    // programó; si no, uno al azar entre los que quedan en el tambor
-    const fixed = state.fixedQueue.find((n) => !state.drawn.includes(n))
-    let picked: number
-    if (fixed !== undefined) {
-      picked = fixed
+
+    const def = defOf(state.tombola)
+    // La lista del jefe solo aplica a las tómbolas de números
+    const fijo =
+      def.tipo === 'numeros'
+        ? state.fixedQueue.find((n) => !state.drawn.includes(String(n)))
+        : undefined
+
+    let picked: string
+    if (fijo !== undefined) {
+      picked = String(fijo)
     } else {
-      const pool: number[] = []
-      for (let n = 1; n <= TOTAL_NUMBERS; n++) {
-        if (!state.drawn.includes(n)) pool.push(n)
-      }
-      // Sin bolas en el tambor no hay nada que cantar: la ronda se cierra
-      // sin materializar un número (ni rastro de un "undefined").
+      const pool = def.entradas.filter((e) => !state.drawn.includes(e))
+      // Sin entradas en el tambor no hay nada que cantar: la ronda se cierra
       if (pool.length === 0) {
         return { ...state, phase: 'idle', countdown: 0, phaseStart: 0 }
       }
-      // Semilla derivada del propio estado (misma lectura → misma bola)
       const seed = (state.phaseStart ^ Math.imul(state.drawn.length + 1, 0x9e3779b1)) >>> 0
       picked = pickFromPool(pool, seed)
     }
+
     const drawn = [...state.drawn, picked]
+    // Premio en especie que se entrega con esta entrada (si aplica)
+    const premio = def.premiosEspecie ? state.premio : null
+    const premiosUsados = premio
+      ? { ...state.premiosUsados, [premio]: (state.premiosUsados[premio] ?? 0) + 1 }
+      : state.premiosUsados
+
     return {
       ...state,
       phase: 'revealed',
       drawn,
       lastNumber: picked,
-      remaining: TOTAL_NUMBERS - drawn.length,
-      fixedQueue: fixed !== undefined ? state.fixedQueue.filter((n) => n !== fixed) : state.fixedQueue,
-      // Contador de revelaciones: la pantalla grande abre el overlay del
-      // ganador cuando este número cambia, aunque se pierda por el camino
-      // la secuencia countdown → spinning (pestaña ralentizada, etc.)
+      remaining: def.entradas.length - drawn.length,
+      progress: { ...state.progress, [state.tombola]: drawn },
+      fixedQueue: fijo !== undefined ? state.fixedQueue.filter((n) => n !== fijo) : state.fixedQueue,
       revealSeq: state.revealSeq + 1,
       phaseStart: 0,
+      ultimoPremio: premio,
+      premiosUsados,
+      // El premio se elige de nuevo para la siguiente tirada
+      premio: def.premiosEspecie ? null : state.premio,
     }
   }
 
   if (state.phase === 'alert' && now - state.phaseStart >= ALERT_MS) {
-    // Alerta terminada: regreso a la pantalla original de reposo (idle)
     return { ...state, phase: 'idle', phaseStart: 0 }
   }
 
@@ -138,12 +162,6 @@ export function advance(state: GameState, now: number): GameState {
 
 /**
  * Aplica una acción manual (botones del celular / del jefe).
- * Reglas idénticas al servicio original:
- *  · press    → arranca la cuenta 5→0 (prohibido durante countdown/spinning)
- *  · alert    → sirena 3.5 s (prohibida durante countdown/spinning)
- *  · lock     → contador de bloqueo remoto de la pantalla grande
- *  · reset    → ronda nueva: se borra el historial y la lista del jefe
- *  · setQueue → el jefe programa los números que saldrán, en orden
  */
 export function applyAction(
   state: GameState,
@@ -159,9 +177,11 @@ export function applyAction(
       if (state.remaining <= 0) {
         return { state, result: 'empty' }
       }
-      // Si hay una alerta sonando, se corta y el conteo arranca de inmediato.
-      // Cantar despierta la pantalla: si estaba en reposo, el público tiene
-      // que ver la tirada (y el cartel no debe tapar el número).
+      // En premios en especie hay que elegir el premio antes de cantar
+      const def = defOf(state.tombola)
+      if (def.premiosEspecie && !state.premio) {
+        return { state, result: 'sin-premio' }
+      }
       return {
         state: {
           ...state,
@@ -178,8 +198,6 @@ export function applyAction(
       if (state.phase === 'countdown' || state.phase === 'spinning') {
         return { state, result: 'busy' }
       }
-      // La sirena también despierta la pantalla: si estaba en reposo, la
-      // portada taparía el aviso.
       return {
         state: {
           ...state,
@@ -193,7 +211,6 @@ export function applyAction(
     }
 
     case 'lock': {
-      // BLOQUEAR PANTALLA desde el celular: la pantalla grande pasa a reposo
       return {
         state: { ...state, lockSeq: state.lockSeq + 1, locked: true },
         result: 'ok',
@@ -201,9 +218,6 @@ export function applyAction(
     }
 
     case 'unlock': {
-      // DESBLOQUEAR PANTALLA: la devuelve a la tómbola. Lo usa el botón del
-      // anfitrión y también la propia pantalla cuando la despiertan (así el
-      // celular sabe siempre si está en reposo o no).
       return {
         state: { ...state, lockSeq: state.lockSeq + 1, locked: false },
         result: 'ok',
@@ -211,30 +225,32 @@ export function applyAction(
     }
 
     case 'toggleLock': {
-      // El botón del anfitrión es un interruptor: si la pantalla está en
-      // reposo la despierta, y si está despierta la manda a reposo.
-      // `locked` vive en el estado compartido, así que pantalla y celular
-      // siempre muestran lo mismo.
       return {
         state: { ...state, lockSeq: state.lockSeq + 1, locked: !state.locked },
         result: 'ok',
       }
     }
 
-    case 'reset': {
-      // Nueva ronda: se borra historial y lista del jefe, pero los
-      // contadores (alertas, bloqueos, revelaciones) siguen creciendo.
-      // La pantalla queda despierta: una ronda nueva se juega, no se mira
-      // en reposo.
+    case 'setTombola': {
+      // Cambio de rifa desde el celular. El progreso de cada tómbola se
+      // conserva en `progress`, así se puede volver sin perder lo cantado.
+      const id = typeof payload?.tombola === 'string' ? payload.tombola : ''
+      if (!existeTombola(id)) return { state, result: 'busy' }
+      const def = defOf(id)
+      const drawn = state.progress[id] ?? []
       return {
         state: {
           ...state,
+          tombola: id,
+          drawn,
+          lastNumber: drawn.length > 0 ? drawn[drawn.length - 1] : null,
+          remaining: def.entradas.length - drawn.length,
+          total: def.entradas.length,
+          fixedQueue: def.tipo === 'numeros' ? state.fixedQueue : [],
+          premio: null,
+          ultimoPremio: null,
           phase: 'idle',
           countdown: 0,
-          drawn: [],
-          lastNumber: null,
-          remaining: TOTAL_NUMBERS,
-          fixedQueue: [],
           phaseStart: 0,
           locked: false,
         },
@@ -242,15 +258,52 @@ export function applyAction(
       }
     }
 
+    case 'setPremio': {
+      const def = defOf(state.tombola)
+      if (!def.premiosEspecie) return { state, result: 'busy' }
+      const p = typeof payload?.premio === 'string' ? payload.premio : null
+      if (p !== null && !def.premiosEspecie.some((x) => x.nombre === p)) {
+        return { state, result: 'busy' }
+      }
+      return { state: { ...state, premio: p }, result: 'ok' }
+    }
+
+    case 'reset': {
+      // Nueva ronda de la tómbola ACTIVA: se borra su historial y la lista
+      // del jefe. Los contadores (alertas, bloqueos, revelaciones) siguen
+      // creciendo y la pantalla queda despierta.
+      const def = defOf(state.tombola)
+      return {
+        state: {
+          ...state,
+          phase: 'idle',
+          countdown: 0,
+          drawn: [],
+          lastNumber: null,
+          remaining: def.entradas.length,
+          fixedQueue: [],
+          phaseStart: 0,
+          locked: false,
+          premio: null,
+          ultimoPremio: null,
+          premiosUsados: def.premiosEspecie ? {} : state.premiosUsados,
+          progress: { ...state.progress, [state.tombola]: [] },
+        },
+        result: 'ok',
+      }
+    }
+
     case 'setQueue': {
-      // Se limpian duplicados, números inválidos y números ya cantados
+      // La lista del jefe solo aplica a tómbolas de números
+      const def = defOf(state.tombola)
+      if (def.tipo !== 'numeros') return { state, result: 'busy' }
       const raw = Array.isArray(payload?.numbers) ? payload.numbers : []
       const seen = new Set<number>()
       const clean: number[] = []
       for (const item of raw) {
         const n = Number(item)
         if (!Number.isInteger(n) || n < 1 || n > TOTAL_NUMBERS) continue
-        if (seen.has(n) || state.drawn.includes(n)) continue
+        if (seen.has(n) || state.drawn.includes(String(n))) continue
         seen.add(n)
         clean.push(n)
       }

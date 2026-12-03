@@ -1,12 +1,15 @@
 // Tipos compartidos del juego de la tómbola
+import { DEFAULT_TOMBOLA, defOf } from './tombolas'
 
 export type Phase = 'idle' | 'alert' | 'countdown' | 'spinning' | 'revealed'
 
 export interface GameState {
   phase: Phase
   countdown: number
-  drawn: number[]
-  lastNumber: number | null
+  /** Entradas ya cantadas de la tómbola activa (números "1".."100" o nombres) */
+  drawn: string[]
+  /** Última entrada cantada (número o nombre), null si aún no hay */
+  lastNumber: string | null
   remaining: number
   total: number
   /** Contador de alertas enviadas: al cambiar, suena la sirena de nuevo */
@@ -19,27 +22,44 @@ export interface GameState {
    * que pantalla y celular siempre coincidan.
    */
   locked: boolean
-  /** Contador de números cantados: al cambiar, la pantalla abre el overlay del ganador */
+  /** Contador de entradas cantadas: al cambiar, la pantalla abre el overlay */
   revealSeq: number
-  /** Lista programada por el jefe: próximos números que saldrán, en orden */
+  /** Lista del jefe: próximos números que saldrán, en orden (solo números) */
   fixedQueue: number[]
-  /** Momento (epoch ms) en que arrancó la fase actual: countdown, spinning o alert */
+  /** Momento (epoch ms) en que arrancó la fase actual */
   phaseStart: number
+  /** Tómbola activa (ver src/lib/tombolas.ts) */
+  tombola: string
+  /** Progreso por tómbola, para no perder lo cantado al cambiar de rifa */
+  progress: Record<string, string[]>
+  /** Premio elegido para la próxima tirada (solo premios en especie) */
+  premio: string | null
+  /** Cuántas veces se ha entregado cada premio en especie */
+  premiosUsados: Record<string, number>
+  /** Premio que se entregó con la última entrada cantada */
+  ultimoPremio: string | null
 }
+
+const DEF_INICIAL = defOf(DEFAULT_TOMBOLA)
 
 export const INITIAL_STATE: GameState = {
   phase: 'idle',
   countdown: 0,
   drawn: [],
   lastNumber: null,
-  remaining: 100,
-  total: 100,
+  remaining: DEF_INICIAL.entradas.length,
+  total: DEF_INICIAL.entradas.length,
   alertSeq: 0,
   lockSeq: 0,
   locked: false,
   revealSeq: 0,
   fixedQueue: [],
   phaseStart: 0,
+  tombola: DEFAULT_TOMBOLA,
+  progress: {},
+  premio: null,
+  premiosUsados: {},
+  ultimoPremio: null,
 }
 
 export type Role = 'screen' | 'controller'

@@ -104,7 +104,8 @@ export function useTombola(role: Role) {
         setConnected(true)
         if (data.result === 'busy')
           setNotice('La bola está por caer… espera un momento')
-        if (data.result === 'empty') setNotice('Ya se cantaron los 100 números')
+        if (data.result === 'empty') setNotice('Ya se cantaron todas las entradas')
+        if (data.result === 'sin-premio') setNotice('Elige el premio antes de cantar')
       } catch {
         setConnected(false)
       }
@@ -140,6 +141,18 @@ export function useTombola(role: Role) {
     [send],
   )
 
+  // Cambiar de tómbola desde el celular (cada una guarda su progreso)
+  const setTombola = useCallback(
+    (tombola: string) => void send('setTombola', { tombola }),
+    [send],
+  )
+
+  // Premio en especie que se rifará en la siguiente tirada
+  const setPremio = useCallback(
+    (premio: string | null) => void send('setPremio', { premio }),
+    [send],
+  )
+
   return {
     state,
     connected,
@@ -152,5 +165,7 @@ export function useTombola(role: Role) {
     lockScreen,
     unlockScreen,
     toggleLock,
+    setTombola,
+    setPremio,
   }
 }

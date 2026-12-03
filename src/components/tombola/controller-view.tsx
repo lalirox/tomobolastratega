@@ -16,11 +16,23 @@ import type { Phase } from '@/lib/tombola'
 import { Studs } from '@/components/tombola/brand'
 import { BrandY, StrategaLogo } from '@/components/tombola/brand'
 import { StoreWarning } from '@/components/tombola/store-warning'
+import { TOMBOLAS, defOf } from '@/lib/tombolas'
+import { TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
 import { playClick, playFanfare, playJackpot, playRoll, playTick, preloadSounds, primeAudio } from '@/lib/sounds'
 
 export function ControllerView() {
-  const { state, connected, notice, press, sendAlert, reset, toggleLock, store } =
-    useTombola('controller')
+  const {
+    state,
+    connected,
+    notice,
+    press,
+    sendAlert,
+    reset,
+    toggleLock,
+    setTombola,
+    setPremio,
+    store,
+  } = useTombola('controller')
   // null = aún no llega la primera sincronización del servicio
   const prevPhase = useRef<Phase | null>(null)
   const prevCountdown = useRef(state.countdown)
@@ -103,6 +115,15 @@ export function ControllerView() {
       prevPhase.current = state.phase
     }
   }, [state.phase])
+
+  const def = defOf(state.tombola)
+  const esNumeros = def.tipo === 'numeros'
+  const premiosDeLaRifa = def.premiosEspecie
+    ? def.premiosEspecie.reduce((s, x) => s + x.total, 0)
+    : def.premios
+  const premiosDados = def.premiosEspecie
+    ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
+    : state.drawn.length
 
   const busy = state.phase === 'countdown' || state.phase === 'spinning'
   const empty = state.remaining <= 0
@@ -201,6 +222,101 @@ export function ControllerView() {
         )}
       </span>
 
+      {/* Selector de tómbola: el anfitrión elige cuál está en juego */}
+      <div className="mb-4 w-full max-w-sm">
+        <p className="mb-1.5 text-center font-elite text-[10px] uppercase tracking-[0.28em] text-[#a8987a]">
+          Tómbola en juego
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {TOMBOLAS.map((t) => {
+            const activa = t.id === state.tombola
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  if (activa) return
+                  playClick()
+                  try {
+                    navigator.vibrate?.(40)
+                  } catch {
+                    // sin vibración
+                  }
+                  setTombola(t.id)
+                }}
+                aria-pressed={activa}
+                className={`rounded-md border-2 px-2 py-1.5 text-left font-elite text-[11px] leading-tight transition active:scale-95 ${
+                  activa
+                    ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] font-bold text-[#2b1a0c] shadow-[0_4px_10px_rgba(0,0,0,.45)]'
+                    : 'border-[#5a3a1c] bg-[#241608] text-[#d8c49a] hover:bg-[#33200f]'
+                }`}
+              >
+                <span className="block truncate">{t.nombre}</span>
+                <span
+                  className={`mt-0.5 block text-[9px] ${activa ? 'text-[#5a3a1c]' : 'text-[#a08a60]'}`}
+                >
+                  {t.detalle}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Premio en especie a rifar (solo en esa tómbola) */}
+      {def.premiosEspecie && (
+        <div className="mb-4 w-full max-w-sm rounded-md border-2 border-[#6b4423] bg-[#1c1208]/90 p-3 shadow-[0_10px_24px_rgba(0,0,0,.45)]">
+          <p className="mb-2 text-center font-elite text-[10px] uppercase tracking-[0.28em] text-[#a8987a]">
+            Premio a rifar
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {def.premiosEspecie.map((pr) => {
+              const restan = pr.total - (state.premiosUsados[pr.nombre] ?? 0)
+              const activo = state.premio === pr.nombre
+              const agotado = restan <= 0
+              return (
+                <button
+                  key={pr.nombre}
+                  type="button"
+                  disabled={agotado}
+                  onClick={() => {
+                    playClick()
+                    try {
+                      navigator.vibrate?.(40)
+                    } catch {
+                      // sin vibración
+                    }
+                    setPremio(activo ? null : pr.nombre)
+                  }}
+                  aria-pressed={activo}
+                  className={`rounded-md border-2 px-2 py-1.5 text-left font-elite text-[11px] leading-tight transition active:scale-95 ${
+                    agotado
+                      ? 'cursor-not-allowed border-[#3a2a18] bg-[#140d06] text-[#6a5a40] line-through'
+                      : activo
+                        ? 'border-[#8b1a1a] bg-gradient-to-b from-[#c9a227] to-[#b8860b] font-bold text-[#2b1a0c] shadow-[0_4px_10px_rgba(0,0,0,.45)]'
+                        : 'border-[#5a3a1c] bg-[#241608] text-[#e8c877] hover:bg-[#33200f]'
+                  }`}
+                >
+                  <span className="block truncate">{pr.nombre}</span>
+                  <span className="block text-[9px] opacity-80">
+                    {agotado ? 'agotado' : `quedan ${restan}`}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <p className="mt-2 text-center font-elite text-[10px] tracking-wide text-[#c9a97a]">
+            {state.premio ? (
+              <>
+                Se rifa: <strong className="text-[#f3d27a]">{state.premio}</strong>
+              </>
+            ) : (
+              <span className="text-[#e8a094]">Elige el premio antes de cantar</span>
+            )}
+          </p>
+        </div>
+      )}
+
       {/* Espejo del estado del juego */}
       <div
         className="parchment relative mb-6 w-full max-w-sm rounded-md border-2 border-[#6b4423] p-4 text-center text-[#3b2314] shadow-[0_10px_24px_rgba(0,0,0,.45)]"
@@ -233,12 +349,22 @@ export function ControllerView() {
           </>
         ) : state.phase === 'revealed' && state.lastNumber !== null ? (
           <>
-            <p className="font-elite text-xs uppercase tracking-[0.25em] text-[#8b1a1a]">Salió el número</p>
-            <p key={state.lastNumber} className="animate-pop font-rye text-7xl leading-tight text-[#8b1a1a]">
+            <p className="font-elite text-xs uppercase tracking-[0.25em] text-[#8b1a1a]">
+              {esNumeros ? 'Salió el número' : 'Salió el nombre'}
+            </p>
+            <p
+              key={state.lastNumber}
+              className={`animate-pop break-words font-rye leading-tight text-[#8b1a1a] ${TAMANO_TARJETA[tamanoEntrada(state.lastNumber)]}`}
+            >
               {state.lastNumber}
             </p>
+            {state.ultimoPremio && (
+              <p className="mt-1 font-elite text-xs font-bold uppercase tracking-wide text-[#8b1a1a]">
+                🎁 {state.ultimoPremio}
+              </p>
+            )}
             <p className="font-elite text-sm text-[#5a3a1c]">
-              Quedan {state.remaining} bolas en el tambor
+              Quedan {state.remaining} en el tambor
             </p>
           </>
         ) : empty ? (
@@ -252,7 +378,10 @@ export function ControllerView() {
           <>
             <p className="font-rye text-2xl text-[#3b2314]">El tambor está listo</p>
             <p className="mt-1 font-elite text-sm text-[#5a3a1c]">
-              Quedan {state.remaining} de {state.total} bolas · se han cantado {state.drawn.length}
+              Quedan {state.remaining} de {state.total} · se han cantado {state.drawn.length}
+            </p>
+            <p className="mt-0.5 font-elite text-[11px] text-[#8a6a3f]">
+              Premios entregados: {premiosDados} de {premiosDeLaRifa}
             </p>
           </>
         )}
@@ -281,7 +410,9 @@ export function ControllerView() {
                 ? 'VACÍO'
                 : state.phase === 'revealed'
                   ? 'CANTAR OTRO'
-                  : 'CANTAR NÚMERO'}
+                  : esNumeros
+                    ? 'CANTAR NÚMERO'
+                    : 'CANTAR NOMBRE'}
           </button>
         </div>
         <p className="mt-6 flex items-center gap-1.5 font-elite text-xs text-[#c9a97a]">
@@ -289,9 +420,9 @@ export function ControllerView() {
           {disabled
             ? busy
               ? 'La tómbola está trabajando...'
-              : 'No hay números por cantar'
+              : 'No hay entradas por cantar'
             : state.phase === 'revealed'
-              ? 'Presiona para cantar otro número'
+              ? 'Presiona para cantar otra'
               : 'Presiona para iniciar la cuenta 5 → 0'}
         </p>
         {/* Aviso discreto para el anfitrión cuando su lista programada está activa */}
@@ -369,25 +500,33 @@ export function ControllerView() {
         </p>
       </div>
 
-      {/* Últimos 5 números */}
+      {/* Últimos cantados de la rifa activa */}
       {state.drawn.length > 0 && (
         <section
           className="mt-7 w-full max-w-sm rounded-md border-2 border-[#6b4423] bg-[#1c1208]/85 p-4 shadow-[0_10px_24px_rgba(0,0,0,.45)]"
-          aria-label="Últimos números cantados"
+          aria-label="Últimos cantados"
         >
           <h2 className="mb-2 font-rye text-base text-[#f3d27a]">Últimos cantados</h2>
-          <ul className="flex flex-wrap gap-2">
+          <ul className={esNumeros ? 'flex flex-wrap gap-2' : 'flex flex-col gap-1'}>
             {[...state.drawn]
               .reverse()
               .slice(0, 5)
               .map((n, i) => (
                 <li
                   key={`${n}-${i}`}
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-elite font-bold ${
-                    i === 0
-                      ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
-                      : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
-                  }`}
+                  className={
+                    esNumeros
+                      ? `flex h-10 w-10 items-center justify-center rounded-full border-2 font-elite font-bold ${
+                          i === 0
+                            ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
+                            : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                        }`
+                      : `truncate rounded-md border-2 px-2 py-1 font-elite ${
+                          i === 0
+                            ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] font-bold text-[#2b1a0c]'
+                            : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                        }`
+                  }
                 >
                   {n}
                 </li>
@@ -406,8 +545,8 @@ export function ControllerView() {
           <AlertDialogContent className="parchment fixed left-1/2 top-1/2 z-[81] w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-[#6b4423] p-5 text-[#2b1a0c] shadow-[0_24px_60px_rgba(0,0,0,.6)]">
             <AlertDialogTitle className="font-rye text-xl">¿Barajar de nuevo?</AlertDialogTitle>
             <AlertDialogDescription className="mt-2 font-elite text-[#5a3a1c]">
-              Se borrará el historial y los 100 números volverán al tambor. Esta acción no se puede
-              deshacer.
+              Se borrará el historial de «{def.nombre}» y todas sus entradas volverán al tambor.
+              Las demás tómbolas no se tocan. Esta acción no se puede deshacer.
             </AlertDialogDescription>
             <div className="mt-5 flex justify-end gap-2">
               <AlertDialogClose className="rounded-md border-2 border-[#6b4423] bg-transparent px-4 py-2 font-elite text-sm text-[#3b2314] transition hover:bg-[#e0c68f]">

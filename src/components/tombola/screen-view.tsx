@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ListOrdered, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react'
+import { ListOrdered, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle'
 import {
   AlertDialog,
@@ -15,6 +15,8 @@ import {
 import { useTombola } from '@/hooks/use-tombola'
 import type { Phase } from '@/lib/tombola'
 import { decidePresentation } from '@/lib/tombola-present'
+import { defOf } from '@/lib/tombolas'
+import { TAMANO_MEDALLON, TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
 import { Drum } from '@/components/tombola/drum'
 import { HistoryGrid } from '@/components/tombola/history-grid'
 import { AlertOverlay, BrandingOverlay, LockOverlay, WinnerOverlay } from '@/components/tombola/overlays'
@@ -43,7 +45,7 @@ export function ScreenView() {
   const [muted, setMutedState] = useState(true)
   const [flicker, setFlicker] = useState<number | null>(null)
   // Número cuyo overlay fullscreen se está mostrando (null = no mostrar)
-  const [winnerNumber, setWinnerNumber] = useState<number | null>(null)
+  const [winnerNumber, setWinnerNumber] = useState<string | null>(null)
   // Pantalla de marca POSADA STRATEGA CONSULTORES 2026 (tras los 20 s del ganador)
   const [branding, setBranding] = useState(false)
   // Presentación del número ya terminada (overlay cerrado o alerta mandada):
@@ -224,7 +226,7 @@ export function ScreenView() {
       let n = 0
       do {
         n = 1 + Math.floor(Math.random() * 100)
-      } while (drawnSet.has(n))
+      } while (drawnSet.has(String(n)))
       setFlicker(n)
     }, 90)
     return () => clearInterval(id)
@@ -303,8 +305,16 @@ export function ScreenView() {
     setMutedState(!encendido)
   }
 
+  const def = defOf(state.tombola)
+  const esNumeros = def.tipo === 'numeros'
   const recent = [...state.drawn].reverse().slice(0, 12)
   const pct = Math.round((state.drawn.length / state.total) * 100)
+  const premiosDeLaRifa = def.premiosEspecie
+    ? def.premiosEspecie.reduce((s, x) => s + x.total, 0)
+    : def.premios
+  const premiosDados = def.premiosEspecie
+    ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
+    : state.drawn.length
 
   // Fase que pinta el cuerpo de la pantalla: cuando el número ya se presentó
   // (overlay cerrado, alerta mandada o recarga de la página), la vista es la
@@ -353,9 +363,11 @@ export function ScreenView() {
           sigue corriendo detrás del overlay. */}
       {winnerNumber !== null && (
         <WinnerOverlay
-          number={winnerNumber}
+          entrada={winnerNumber}
           round={state.drawn.length}
           remaining={state.remaining}
+          premio={state.ultimoPremio}
+          rifa={def.nombre}
           onClose={() => {
             setWinnerNumber(null)
             setBranding(true)
@@ -383,6 +395,15 @@ export function ScreenView() {
               YELLOWSTONE · ESTANCIA STRATEGA
             </p>
           </div>
+
+          {/* Rifa activa: se ve de un golpe qué tómbola está en juego */}
+          <span className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-[#c9a227]/70 bg-[#2b1a0c] px-3 py-1.5 shadow-[0_4px_14px_rgba(0,0,0,.5)] sm:px-4">
+            <Trophy className="h-4 w-4 shrink-0 text-[#c9a227]" aria-hidden="true" />
+            <span className="truncate font-rye text-sm text-[#f3d27a] sm:text-base">{def.nombre}</span>
+            <span className="hidden shrink-0 font-elite text-[11px] tracking-wide text-[#c9a88a] md:inline">
+              · {def.detalle}
+            </span>
+          </span>
 
           {/* Controles de la pantalla */}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -431,8 +452,8 @@ export function ScreenView() {
               <AlertDialogContent className="parchment fixed left-1/2 top-1/2 z-[81] w-[min(92vw,480px)] -translate-x-1/2 -translate-y-1/2 rounded-md border-2 border-[#6b4423] p-5 text-[#2b1a0c] shadow-[0_24px_60px_rgba(0,0,0,.6)]">
                 <AlertDialogTitle className="font-rye text-xl">¿Barajar de nuevo?</AlertDialogTitle>
                 <AlertDialogDescription className="mt-2 font-elite text-[#5a3a1c]">
-                  Se borrará el historial y los 100 números volverán al tambor. Esta acción no se
-                  puede deshacer.
+                  Se borrará el historial de «{def.nombre}» y todas sus entradas volverán al
+                  tambor. Las demás tómbolas no se tocan. Esta acción no se puede deshacer.
                 </AlertDialogDescription>
                 <div className="mt-5 flex justify-end gap-2">
                   <AlertDialogClose className="rounded-md border-2 border-[#6b4423] bg-transparent px-4 py-2 font-elite text-sm text-[#3b2314] transition hover:bg-[#e0c68f]">
@@ -515,12 +536,17 @@ export function ScreenView() {
               <p className="mt-1 text-center font-elite text-[10px] tracking-[0.25em] text-[#a8987a]">
                 PROGRESO DE LA RONDA · {pct}%
               </p>
+              <p className="mt-1 text-center font-elite text-[11px] tracking-[0.12em] text-[#e8c877]">
+                PREMIOS ENTREGADOS · {premiosDados} de {premiosDeLaRifa}
+              </p>
             </div>
           </section>
 
           <HistoryGrid
+            entradas={def.entradas}
             drawn={state.drawn}
             lastNumber={state.lastNumber}
+            tipo={def.tipo}
             className="lg:min-h-0 lg:flex-1"
           />
         </aside>
@@ -530,7 +556,7 @@ export function ScreenView() {
           <Drum
             phase={displayPhase}
             countdown={state.countdown}
-            flicker={flicker}
+            flicker={esNumeros ? flicker : null}
             lastNumber={state.lastNumber}
           />
 
@@ -543,16 +569,21 @@ export function ScreenView() {
             {displayPhase === 'revealed' && state.lastNumber !== null ? (
               <>
                 <p className="font-elite text-sm uppercase tracking-[0.3em] text-[#8b1a1a]">
-                  ¡Se cantó el número!
+                  {esNumeros ? '¡Se cantó el número!' : '¡Salió el nombre!'}
                 </p>
                 <p
                   key={state.lastNumber}
-                  className="animate-pop font-rye text-7xl leading-tight text-[#8b1a1a] drop-shadow-[0_3px_0_rgba(0,0,0,.15)] sm:text-8xl"
+                  className={`animate-pop break-words font-rye leading-tight text-[#8b1a1a] drop-shadow-[0_3px_0_rgba(0,0,0,.15)] ${TAMANO_MEDALLON[tamanoEntrada(state.lastNumber)]}`}
                 >
                   {state.lastNumber}
                 </p>
+                {state.ultimoPremio && (
+                  <p className="mt-1 inline-block rounded-full border-2 border-[#8b1a1a]/40 bg-[#8b1a1a]/10 px-4 py-0.5 font-elite text-sm font-bold uppercase tracking-[0.15em] text-[#8b1a1a]">
+                    🎁 {state.ultimoPremio}
+                  </p>
+                )}
                 <p className="font-elite text-sm text-[#5a3a1c]">
-                  Fue el número <strong>#{state.drawn.length}</strong> de la ronda
+                  Fue el <strong>#{state.drawn.length}</strong> de la ronda
                 </p>
               </>
             ) : displayPhase === 'alert' ? (
@@ -581,12 +612,16 @@ export function ScreenView() {
             ) : (
               <>
                 <p className="font-rye text-2xl text-[#3b2314] sm:text-3xl">
-                  {state.remaining === 0 ? 'Se cantaron los 100 números' : 'El tambor está listo'}
+                  {state.remaining === 0
+                    ? esNumeros
+                      ? 'Se cantaron los 100 números'
+                      : 'Se cantaron todos los nombres'
+                    : 'El tambor está listo'}
                 </p>
                 <p className="mt-1 font-elite text-sm text-[#5a3a1c]">
                   {state.remaining === 0
                     ? 'Presionen «Nueva Ronda» para barajar de nuevo'
-                    : 'Presiona el botón rojo desde el celular para cantar un número'}
+                    : `Presiona el botón rojo desde el celular para cantar ${esNumeros ? 'un número' : 'un nombre'}`}
                 </p>
               </>
             )}
@@ -604,22 +639,34 @@ export function ScreenView() {
             <h2 className="mb-3 font-rye text-lg text-[#f3d27a]">Últimos cantados</h2>
             {recent.length === 0 ? (
               <p className="font-elite text-sm text-[#c9a97a]">
-                Aún no ha caído ninguna bola. ¡Presiona el botón rojo!
+                Aún no ha caído nada. ¡Presiona el botón rojo!
               </p>
             ) : (
-              <ul className="flex flex-wrap gap-2">
+              <ul className={esNumeros ? 'flex flex-wrap gap-2' : 'flex flex-col gap-1.5'}>
                 {recent.map((n, i) => (
                   <li
                     key={`${n}-${i}`}
-                    className={`flex h-11 w-11 flex-col items-center justify-center rounded-full border-2 font-elite font-bold shadow ${
-                      i === 0
-                        ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
-                        : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
-                    }`}
-                    title={i === 0 ? 'Último número cantado' : `Anterior: hace ${i}`}
+                    className={
+                      esNumeros
+                        ? `flex h-11 w-11 flex-col items-center justify-center rounded-full border-2 font-elite font-bold shadow ${
+                            i === 0
+                              ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
+                              : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                          }`
+                        : `flex items-center gap-2 rounded-md border-2 px-2 py-1 font-elite shadow ${
+                            i === 0
+                              ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c] font-bold'
+                              : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                          }`
+                    }
+                    title={i === 0 ? 'Último cantado' : `Anterior: hace ${i}`}
                   >
-                    <span className="text-[8px] leading-none opacity-70">#{state.drawn.length - i}</span>
-                    <span className="text-sm leading-tight">{n}</span>
+                    <span className="shrink-0 text-[8px] leading-none opacity-70">
+                      #{state.drawn.length - i}
+                    </span>
+                    <span className={`leading-tight ${esNumeros ? 'text-sm' : `truncate ${TAMANO_TARJETA[tamanoEntrada(n)]}`}`}>
+                      {n}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -1,12 +1,13 @@
 'use client'
 
 import type { Phase } from '@/lib/tombola'
+import { TAMANO_MEDALLON, tamanoEntrada } from '@/lib/entrada-ui'
 
 interface DrumProps {
   phase: Phase
   countdown: number
   flicker: number | null
-  lastNumber?: number | null
+  lastNumber?: string | null
 }
 
 // Bolas decorativas dentro del tambor (posiciones fijas, en porcentaje)
@@ -26,6 +27,11 @@ const BALLS: Array<{ t: number; l: number; n: number }> = [
   { t: 82, l: 28, n: 78 },
   { t: 80, l: 57, n: 31 },
 ]
+
+/** ¿La entrada es un número (para la etiqueta del medallón)? */
+function esNumero(t: string | null): boolean {
+  return t !== null && /^\d+$/.test(t)
+}
 
 export function Drum({ phase, countdown, flicker, lastNumber = null }: DrumProps) {
   const spinning = phase === 'spinning'
@@ -133,13 +139,13 @@ export function Drum({ phase, countdown, flicker, lastNumber = null }: DrumProps
           {/* Medallón gigante con el número ganador */}
           {revealed && (
             <div className="absolute inset-0 z-40 flex items-center justify-center">
-              <div className="flex h-[68%] w-[68%] animate-pop flex-col items-center justify-center rounded-full border-4 border-[#c9a227] bg-black/75 shadow-[0_0_70px_rgba(201,162,39,.5),inset_0_0_28px_rgba(201,162,39,.25)]">
+              <div className="flex h-[74%] w-[74%] animate-pop flex-col items-center justify-center gap-1 overflow-hidden rounded-full border-4 border-[#c9a227] bg-black/80 px-3 text-center shadow-[0_0_70px_rgba(201,162,39,.5),inset_0_0_28px_rgba(201,162,39,.25)]">
                 <span className="font-elite text-[9px] uppercase tracking-[0.35em] text-[#d8b45a] sm:text-xs">
-                  Número cantado
+                  {esNumero(lastNumber) ? 'Número cantado' : 'Nombre cantado'}
                 </span>
                 <span
                   key={lastNumber}
-                  className="animate-pop font-rye text-[clamp(56px,9.5vw,128px)] leading-[0.95] text-[#f3d27a] drop-shadow-[0_5px_0_rgba(0,0,0,.65)]"
+                  className={`animate-pop break-words font-rye text-[#f3d27a] drop-shadow-[0_5px_0_rgba(0,0,0,.65)] ${TAMANO_MEDALLON[tamanoEntrada(lastNumber)]}`}
                 >
                   {lastNumber}
                 </span>

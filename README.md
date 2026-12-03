@@ -1,16 +1,34 @@
 # 🎱 Tómbola del Rancho — Posada Stratega Consultores 2026
 
 Tómbola web western (tema Yellowstone) para proyectar en pantalla grande y
-controlar desde el celular. 100 números, tambor girando, historial, marcador,
-sirena de alerta y protector de pantalla.
+controlar desde el celular. Tambor girando, historial, marcador, sirena de
+alerta, confeti y protector de pantalla.
+
+## Las seis tómbolas
+
+Todas viven en el mismo sistema. El celular elige cuál está en juego y la
+pantalla grande muestra la que esté activa. Cada una guarda su propio
+progreso: se puede cambiar de rifa y volver sin perder lo cantado.
+
+| Tómbola | Entradas | Premios |
+|---|---|---|
+| Premios en especie | 100 números | 20 (viajes, bocinas, audífonos) |
+| Menos de 2 años | 10 nombres | 5 de $1,000 |
+| 3 a 4 años | 26 nombres | 10 de $1,500 |
+| 5 a 7 años | 13 nombres | 5 de $3,000 |
+| 8 a 10 años | 12 nombres | 5 de $5,000 |
+| Más de 11 años | 12 nombres | 5 de $10,000 |
+
+En **premios en especie** el anfitrión elige el premio antes de cada tirada
+(el sistema no deja cantar sin premio y va descontando los entregados).
 
 ## Vistas
 
 | Vista | URL | Uso |
 |---|---|---|
 | 🖥️ Pantalla grande | `/` | Se proyecta: tambor, historial, marcador, ganador a pantalla completa |
-| 📱 Control remoto | `/?control` | El celular del anfitrión: CANTAR NÚMERO, MANDAR ALERTA, BLOQUEAR PANTALLA |
-| 🤠 La lista del jefe | `/?lista` | Privado: programa los números que saldrán (orden exacto) |
+| 📱 Control remoto | `/?control` | El celular del anfitrión: elige la tómbola, canta, alerta, bloquea |
+| 🤠 La lista del jefe | `/?lista` | Privado: programa los números que saldrán (solo tómbolas de números) |
 
 ## Los QR guardados no cambian nunca
 
@@ -161,12 +179,18 @@ Estas son las invariantes del juego en vivo. Cada una está cubierta por
 - **Next.js App Router + TypeScript + Tailwind 4** — las 4 vistas y la API.
 - **`/api/tombola`** — estado del juego compartido:
   - `GET` → `{state, store}` (avanza el reloj: conteo 5→0, giro 1.9 s, sirena 3.5 s).
-  - `POST` `{action}` → `press` · `alert` · `toggleLock` · `lock` · `unlock` · `reset` · `setQueue`.
+  - `POST` `{action}` → `press` · `alert` · `toggleLock` · `lock` · `unlock` · `reset` · `setQueue` · `setTombola` · `setPremio`.
     `toggleLock` es el interruptor de BLOQUEAR/DESBLOQUEAR PANTALLA; la pantalla
     manda `lock` al auto-bloquearse y `unlock` cuando la despiertan.
+    `setTombola` cambia la rifa activa (conserva el progreso de cada una) y
+    `setPremio` elige el premio en especie de la siguiente tirada.
 - **`/api/health`** — comprueba el almacén compartido (ping real a Redis).
+- **`src/lib/tombolas.ts`** — catálogo de las seis tómbolas (nombres,
+  premios y premios en especie). Agregar o cambiar participantes es editar
+  ese archivo.
 - **`src/lib/tombola-engine.ts`** — motor puro basado en tiempo (sin timers),
-  ideal para funciones serverless.
+  ideal para funciones serverless. Trabaja sobre las entradas de la tómbola
+  activa: números ("1".."100") o nombres.
 - **`src/lib/tombola-cycle.ts`** — ciclo del servidor (leer → avanzar →
   actuar → escribir con CAS) y normalización del estado guardado.
 - **`src/lib/tombola-present.ts`** — regla de presentación de la pantalla

@@ -61,13 +61,27 @@ export async function POST(req: NextRequest) {
   }
 
   const action = body?.action as ActionName
-  if (!['press', 'alert', 'lock', 'unlock', 'toggleLock', 'reset', 'setQueue'].includes(action)) {
+  if (
+    ![
+      'press',
+      'alert',
+      'lock',
+      'unlock',
+      'toggleLock',
+      'reset',
+      'setQueue',
+      'setTombola',
+      'setPremio',
+    ].includes(action)
+  ) {
     return NextResponse.json({ error: 'bad-action' }, { status: 400, headers: NO_STORE })
   }
 
   try {
     const { result, state } = await applyGameAction(store, action, {
       numbers: body?.numbers,
+      tombola: (body as { tombola?: unknown })?.tombola,
+      premio: (body as { premio?: unknown })?.premio,
     })
     return NextResponse.json({ result, state, store: storeStatus() }, { headers: NO_STORE })
   } catch {

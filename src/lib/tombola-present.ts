@@ -15,8 +15,8 @@
 import type { GameState, Phase } from './tombola'
 
 export interface Presentation {
-  /** Número a presentar a pantalla completa (null = no hay presentación) */
-  winner: number | null
+  /** Entrada a presentar a pantalla completa (null = no hay presentación) */
+  winner: string | null
   /** Cerrar la presentación en curso (overlay del ganador y portada) */
   close: boolean
   /** La presentación ya se había visto: no se reabre al recargar la página */
