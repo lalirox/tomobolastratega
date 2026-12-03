@@ -28,6 +28,12 @@ para dejar anotado quién tiene cada número. Tiene su propia cuadrícula de
 100 en el celular; se toca un número (o se canta) y se escribe el nombre.
 Queda guardado por tómbola y "Nueva Ronda" solo borra ese registro.
 
+Para **revisar la lista**: en el celular, dentro de "Registro de números",
+el botón **Lista (N)** muestra "#4 — PEDRO HERNANDEZ…" en orden de número,
+con **Editar** en cada renglón y **CSV** para descargarla. En la pantalla
+grande el panel izquierdo muestra esa misma lista completa ("#n — nombre" o
+"sin asignar") mientras esa tómbola está activa.
+
 A propósito, **las rifas de premios no permiten escribir nombres**: el
 sistema rechaza esa acción, para que nadie pueda pensar que se asigna el
 premio a dedo.

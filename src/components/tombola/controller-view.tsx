@@ -36,6 +36,7 @@ function AsignadorNumeros({
 }) {
   const [objetivo, setObjetivo] = useState<string>(ultimo ?? '')
   const [texto, setTexto] = useState<string>(ultimo ? (registro[ultimo]?.nombre ?? '') : '')
+  const [vista, setVista] = useState<'cuadricula' | 'lista'>('cuadricula')
 
   const elegir = (n: string) => {
     setObjetivo(n)
@@ -48,7 +49,25 @@ function AsignadorNumeros({
     onGuardar(objetivo, texto.trim())
   }
 
-  const asignados = Object.keys(registro).filter((k) => registro[k]?.nombre).length
+  // Lista legible para revisar: #4 — PEDRO HERNANDEZ, en orden de número
+  const asignadosLista = Object.entries(registro)
+    .filter(([, v]) => v.nombre)
+    .sort((a, b) => Number(a[0]) - Number(b[0])) as Array<[string, { nombre?: string }]>
+  const asignados = asignadosLista.length
+
+  const descargarCsv = () => {
+    const filas = [
+      'numero,nombre',
+      ...asignadosLista.map(([n, v]) => `${n},"${(v.nombre ?? '').replace(/"/g, '""')}"`),
+    ]
+    const blob = new Blob([filas.join('\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'registro-numeros.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <section
@@ -89,32 +108,99 @@ function AsignadorNumeros({
         </p>
       )}
 
-      <div className="custom-scroll mt-3 grid max-h-56 grid-cols-10 gap-1 overflow-y-auto rounded-sm border border-[#5a3a1c] bg-[#120b04]/60 p-1.5">
-        {Array.from({ length: 100 }, (_, i) => String(i + 1)).map((n) => {
-          const conNombre = Boolean(registro[n]?.nombre)
-          const activo = n === objetivo
-          return (
-            <button
-              key={n}
-              type="button"
-              onClick={() => elegir(n)}
-              title={registro[n]?.nombre ?? 'sin asignar'}
-              aria-pressed={activo}
-              className={`rounded-sm border py-1 font-elite text-[10px] font-bold transition ${
-                activo
-                  ? 'border-[#c9a227] bg-[#c9a227] text-[#2b1a0c]'
-                  : conNombre
-                    ? 'border-[#8a6a1c] bg-[#4a3510] text-[#f3d27a]'
-                    : 'border-[#3a2a18] bg-[#1a1208] text-[#8a7a58]'
-              }`}
-            >
-              {n}
-            </button>
-          )
-        })}
+      {/* Vista: cuadrícula para asignar, lista para revisar */}
+      <div className="mt-3 flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setVista('cuadricula')}
+          aria-pressed={vista === 'cuadricula'}
+          className={`flex-1 rounded-md border-2 px-2 py-1 font-elite text-[11px] ${
+            vista === 'cuadricula'
+              ? 'border-[#c9a227] bg-[#2b1a0c] font-bold text-[#f3d27a]'
+              : 'border-[#3a2a18] bg-[#140d06] text-[#8a7a58]'
+          }`}
+        >
+          Cuadrícula
+        </button>
+        <button
+          type="button"
+          onClick={() => setVista('lista')}
+          aria-pressed={vista === 'lista'}
+          className={`flex-1 rounded-md border-2 px-2 py-1 font-elite text-[11px] ${
+            vista === 'lista'
+              ? 'border-[#c9a227] bg-[#2b1a0c] font-bold text-[#f3d27a]'
+              : 'border-[#3a2a18] bg-[#140d06] text-[#8a7a58]'
+          }`}
+        >
+          Lista ({asignados})
+        </button>
+        <button
+          type="button"
+          onClick={descargarCsv}
+          disabled={asignados === 0}
+          className="rounded-md border-2 border-[#5a3a1c] bg-[#241608] px-2 py-1 font-elite text-[11px] text-[#e8c877] disabled:opacity-40"
+          title="Descargar la lista en CSV"
+        >
+          CSV
+        </button>
       </div>
+
+      {vista === 'cuadricula' ? (
+        <div className="custom-scroll mt-2 grid max-h-56 grid-cols-10 gap-1 overflow-y-auto rounded-sm border border-[#5a3a1c] bg-[#120b04]/60 p-1.5">
+          {Array.from({ length: 100 }, (_, i) => String(i + 1)).map((n) => {
+            const conNombre = Boolean(registro[n]?.nombre)
+            const activo = n === objetivo
+            return (
+              <button
+                key={n}
+                type="button"
+                onClick={() => elegir(n)}
+                title={registro[n]?.nombre ?? 'sin asignar'}
+                aria-pressed={activo}
+                className={`rounded-sm border py-1 font-elite text-[10px] font-bold transition ${
+                  activo
+                    ? 'border-[#c9a227] bg-[#c9a227] text-[#2b1a0c]'
+                    : conNombre
+                      ? 'border-[#8a6a1c] bg-[#4a3510] text-[#f3d27a]'
+                      : 'border-[#3a2a18] bg-[#1a1208] text-[#8a7a58]'
+                }`}
+              >
+                {n}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <ul className="custom-scroll mt-2 max-h-56 overflow-y-auto rounded-sm border border-[#5a3a1c] bg-[#120b04]/60 p-1.5">
+          {asignadosLista.length === 0 ? (
+            <li className="py-3 text-center font-elite text-[11px] text-[#8a7a58]">
+              Aún no hay números registrados.
+            </li>
+          ) : (
+            asignadosLista.map(([n, v]) => (
+              <li
+                key={n}
+                className="flex items-center gap-2 border-b border-[#2b1a0c] px-1 py-1 font-elite text-[11px] last:border-b-0"
+              >
+                <span className="w-8 shrink-0 text-right font-bold text-[#f3d27a]">#{n}</span>
+                <span className="min-w-0 flex-1 truncate text-[#e8ddc4]">{v.nombre}</span>
+                <button
+                  type="button"
+                  onClick={() => elegir(n)}
+                  className="shrink-0 rounded border border-[#5a3a1c] px-1.5 py-0.5 text-[9px] text-[#c9a97a]"
+                >
+                  Editar
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
+
       <p className="mt-1 text-center font-elite text-[10px] text-[#a8987a]">
-        Dorado = ya asignado. Toca un número para editarlo.
+        {vista === 'cuadricula'
+          ? 'Dorado = ya asignado. Toca un número para editarlo.'
+          : 'Revisa aquí la lista; “Editar” carga el número arriba.'}
       </p>
     </section>
   )

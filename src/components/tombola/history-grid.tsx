@@ -1,6 +1,6 @@
 'use client'
 
-import { Star, Trophy } from 'lucide-react'
+import { Star, Trophy, UserCheck } from 'lucide-react'
 import type { TombolaTipo } from '@/lib/tombolas'
 
 interface HistoryGridProps {
@@ -9,22 +9,46 @@ interface HistoryGridProps {
   drawn: string[]
   lastNumber: string | null
   tipo: TombolaTipo
+  /**
+   * Tómbola de registro: número → nombre de quien lo tiene. Si viene, el
+   * panel muestra la lista legible en vez de la rejilla.
+   */
+  registroNombres?: Record<string, string>
   className?: string
 }
 
 /**
- * Historial de la tómbola activa.
+ * Historial / participantes de la tómbola activa.
  *  · números → la rejilla de 100 casillas de siempre
  *  · nombres → la lista de participantes, con los ya cantados marcados
+ *  · registro → lista "número — nombre" de quién tiene cada número
  */
-export function HistoryGrid({ entradas, drawn, lastNumber, tipo, className = '' }: HistoryGridProps) {
+export function HistoryGrid({
+  entradas,
+  drawn,
+  lastNumber,
+  tipo,
+  registroNombres,
+  className = '',
+}: HistoryGridProps) {
   const drawnSet = new Set(drawn)
+  const esRegistro = registroNombres !== undefined
   const esNumeros = tipo === 'numeros'
+  const total = entradas.length
+  const registrados = esRegistro
+    ? entradas.filter((n) => registroNombres?.[n]).length
+    : 0
+
+  const titulo = esRegistro
+    ? `Números registrados · ${registrados} de ${total}`
+    : esNumeros
+      ? 'Historial · 100 números'
+      : 'Participantes'
 
   return (
     <section
       className={`parchment relative flex flex-col rounded-md border-2 border-[#6b4423] p-3 shadow-[0_10px_24px_rgba(0,0,0,.45)] ${className}`}
-      aria-label={esNumeros ? 'Historial de números cantados' : 'Participantes de la tómbola'}
+      aria-label={esRegistro ? 'Números registrados' : esNumeros ? 'Historial de números cantados' : 'Participantes de la tómbola'}
     >
       <span className="stud left-1.5 top-1.5" aria-hidden="true" />
       <span className="stud right-1.5 top-1.5" aria-hidden="true" />
@@ -33,30 +57,60 @@ export function HistoryGrid({ entradas, drawn, lastNumber, tipo, className = '' 
 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="flex items-center gap-2 font-rye text-base text-[#3b2314] sm:text-lg">
-          <Trophy className="h-5 w-5 text-[#8a6420]" aria-hidden="true" />
-          {esNumeros ? 'Historial · 100 números' : 'Participantes'}
+          {esRegistro ? (
+            <UserCheck className="h-5 w-5 text-[#8a6420]" aria-hidden="true" />
+          ) : (
+            <Trophy className="h-5 w-5 text-[#8a6420]" aria-hidden="true" />
+          )}
+          {titulo}
         </h2>
-        <p className="flex items-center gap-3 font-elite text-[10px] text-[#5a3a1c]">
-          <span className="flex items-center gap-1">
-            <span
-              className="inline-block h-3 w-3 rounded-sm border border-[#7a5c14] bg-[#c9a227]"
-              aria-hidden="true"
-            />
-            ya cantado
-          </span>
-          <span className="flex items-center gap-1">
-            <span
-              className="inline-block h-3 w-3 rounded-sm border border-[#c9b487] bg-[#e7d7ab]/70"
-              aria-hidden="true"
-            />
-            en juego
-          </span>
-        </p>
+        {!esRegistro && (
+          <p className="flex items-center gap-3 font-elite text-[10px] text-[#5a3a1c]">
+            <span className="flex items-center gap-1">
+              <span
+                className="inline-block h-3 w-3 rounded-sm border border-[#7a5c14] bg-[#c9a227]"
+                aria-hidden="true"
+              />
+              ya cantado
+            </span>
+            <span className="flex items-center gap-1">
+              <span
+                className="inline-block h-3 w-3 rounded-sm border border-[#c9b487] bg-[#e7d7ab]/70"
+                aria-hidden="true"
+              />
+              en juego
+            </span>
+          </p>
+        )}
       </div>
 
       {/* Panel con scroll propio: en escritorio llena la altura del panel lateral */}
       <div className="custom-scroll @container min-h-0 max-h-[320px] flex-1 overflow-y-auto rounded-sm border border-[#bfae86] bg-[#f0e8d2]/60 p-2 lg:max-h-none">
-        {esNumeros ? (
+        {esRegistro ? (
+          <ul className="flex flex-col gap-0.5">
+            {entradas.map((n) => {
+              const nombre = registroNombres?.[n]
+              return (
+                <li
+                  key={n}
+                  className={`flex items-center gap-2 rounded-sm border px-2 py-1 font-elite text-[11px] sm:text-xs ${
+                    nombre
+                      ? 'border-[#7a5c14] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] font-bold text-[#2b1a0c]'
+                      : 'border-transparent text-[#8a6a3f]'
+                  }`}
+                >
+                  <span className="w-8 shrink-0 text-right tabular-nums opacity-80">#{n}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {nombre ?? <span className="opacity-50">sin asignar</span>}
+                  </span>
+                  {nombre && (
+                    <Star className="h-3 w-3 shrink-0 fill-[#8b1a1a] text-[#8b1a1a]" aria-hidden="true" />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        ) : esNumeros ? (
           <div className="grid grid-cols-6 gap-1.5 @[480px]:grid-cols-10">
             {entradas.map((n) => {
               const out = drawnSet.has(n)

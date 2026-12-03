@@ -325,6 +325,14 @@ export function ScreenView() {
   const esRegistro = def.asignable === true
   const asignados = Object.values(state.asignaciones[state.tombola] ?? {}).filter((x) => x.nombre)
     .length
+  // Lista legible "número — nombre" para el panel izquierdo del registro
+  const registroNombres = esRegistro
+    ? Object.fromEntries(
+        Object.entries(state.asignaciones[state.tombola] ?? {})
+          .filter(([, v]) => v.nombre)
+          .map(([k, v]) => [k, v.nombre as string]),
+      )
+    : undefined
   // Nombre que el anfitrión asignó al número que salió (o al último cantado)
   const asignadoActual = state.lastNumber
     ? (state.asignaciones[state.tombola]?.[state.lastNumber]?.nombre ?? null)
@@ -563,6 +571,7 @@ export function ScreenView() {
             drawn={state.drawn}
             lastNumber={state.lastNumber}
             tipo={def.tipo}
+            registroNombres={esRegistro ? registroNombres : undefined}
             className="lg:min-h-0 lg:flex-1"
           />
         </aside>
