@@ -35,6 +35,8 @@ export type ActionResult = 'ok' | 'busy' | 'empty' | 'sin-premio'
 
 export interface ActionPayload {
   numbers?: unknown
+  /** Lista del jefe: entradas programadas en orden (números o nombres) */
+  entradas?: unknown
   tombola?: unknown
   premio?: unknown
   entrada?: unknown
@@ -114,15 +116,15 @@ export function advance(state: GameState, now: number): GameState {
     if (now - state.phaseStart < SPIN_MS) return state
 
     const def = defOf(state.tombola)
-    // La lista del jefe solo aplica a las tómbolas de números
-    const fijo =
-      def.tipo === 'numeros'
-        ? state.fixedQueue.find((n) => !state.drawn.includes(String(n)))
-        : undefined
+    // La lista del jefe manda: sale la siguiente entrada programada que
+    // siga en el tambor (sirve para números y para nombres)
+    const fijo = state.fixedQueue.find(
+      (e) => !state.drawn.includes(e) && def.entradas.includes(e),
+    )
 
     let picked: string
     if (fijo !== undefined) {
-      picked = String(fijo)
+      picked = fijo
     } else {
       const pool = def.entradas.filter((e) => !state.drawn.includes(e))
       // Sin entradas en el tambor no hay nada que cantar: la ronda se cierra
@@ -157,7 +159,7 @@ export function advance(state: GameState, now: number): GameState {
       lastNumber: picked,
       remaining: def.entradas.length - drawn.length,
       progress: { ...state.progress, [state.tombola]: drawn },
-      fixedQueue: fijo !== undefined ? state.fixedQueue.filter((n) => n !== fijo) : state.fixedQueue,
+      fixedQueue: fijo !== undefined ? state.fixedQueue.filter((e) => e !== fijo) : state.fixedQueue,
       revealSeq: state.revealSeq + 1,
       phaseStart: 0,
       ultimoPremio: premio,
@@ -261,7 +263,9 @@ export function applyAction(
           lastNumber: drawn.length > 0 ? drawn[drawn.length - 1] : null,
           remaining: def.entradas.length - drawn.length,
           total: def.entradas.length,
-          fixedQueue: def.tipo === 'numeros' ? state.fixedQueue : [],
+          // La lista es de la tómbola anterior: solo sobrevive lo que
+          // también exista en la nueva
+          fixedQueue: state.fixedQueue.filter((e) => def.entradas.includes(e)),
           premio: null,
           ultimoPremio: null,
           phase: 'idle',
@@ -338,18 +342,22 @@ export function applyAction(
     }
 
     case 'setQueue': {
-      // La lista del jefe solo aplica a tómbolas de números
+      // Lista del jefe: se descartan entradas que no existan en la tómbola
+      // activa, duplicados y lo ya cantado. Vale para números y nombres.
       const def = defOf(state.tombola)
-      if (def.tipo !== 'numeros') return { state, result: 'busy' }
-      const raw = Array.isArray(payload?.numbers) ? payload.numbers : []
-      const seen = new Set<number>()
-      const clean: number[] = []
+      const raw = Array.isArray(payload?.entradas)
+        ? payload.entradas
+        : Array.isArray(payload?.numbers)
+          ? payload.numbers
+          : []
+      const seen = new Set<string>()
+      const clean: string[] = []
       for (const item of raw) {
-        const n = Number(item)
-        if (!Number.isInteger(n) || n < 1 || n > TOTAL_NUMBERS) continue
-        if (seen.has(n) || state.drawn.includes(String(n))) continue
-        seen.add(n)
-        clean.push(n)
+        const e = String(item)
+        if (!def.entradas.includes(e)) continue
+        if (seen.has(e) || state.drawn.includes(e)) continue
+        seen.add(e)
+        clean.push(e)
       }
       return { state: { ...state, fixedQueue: clean }, result: 'ok' }
     }

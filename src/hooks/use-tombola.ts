@@ -135,9 +135,10 @@ export function useTombola(role: Role) {
 
   const reset = useCallback(() => void send('reset'), [send])
 
-  // El jefe programa la lista de números que saldrán (modo dirigido)
+  // El jefe programa la lista de entradas que saldrán (modo dirigido):
+  // números ("7") o nombres ("ANA LAURA GUTIERREZ")
   const sendQueue = useCallback(
-    (numbers: number[]) => void send('setQueue', { numbers }),
+    (entradas: string[]) => void send('setQueue', { entradas }),
     [send],
   )
 

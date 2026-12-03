@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
   try {
     const { result, state } = await applyGameAction(store, action, {
       numbers: body?.numbers,
+      entradas: (body as { entradas?: unknown })?.entradas,
       tombola: (body as { tombola?: unknown })?.tombola,
       premio: (body as { premio?: unknown })?.premio,
       entrada: (body as { entrada?: unknown })?.entrada,

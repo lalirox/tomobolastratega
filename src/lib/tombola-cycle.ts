@@ -75,9 +75,7 @@ export function parseState(raw: string | null): GameState {
         locked: parsed.locked === true,
         revealSeq: typeof parsed.revealSeq === 'number' ? parsed.revealSeq : 0,
         phaseStart: typeof parsed.phaseStart === 'number' ? parsed.phaseStart : 0,
-        fixedQueue: Array.isArray(parsed.fixedQueue)
-          ? parsed.fixedQueue.filter((n) => Number.isInteger(n))
-          : [],
+        fixedQueue: Array.isArray(parsed.fixedQueue) ? parsed.fixedQueue.map(String) : [],
         progress,
         premio: typeof parsed.premio === 'string' ? parsed.premio : null,
         premiosUsados:
@@ -153,6 +151,7 @@ export async function applyGameAction(
   action: ActionName,
   payload: {
     numbers?: unknown
+    entradas?: unknown
     tombola?: unknown
     premio?: unknown
     entrada?: unknown

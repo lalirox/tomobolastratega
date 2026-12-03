@@ -23,6 +23,11 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
 (el sistema no deja cantar sin premio y va descontando los entregados).
 
+La **lista del jefe** (`/?lista`) también respeta la tómbola: ahí se elige
+cuál está en juego y se programa el orden de sus entradas —sirve igual para
+números ("7") que para nombres ("GIGIO")—. Al cambiar de rifa la lista se
+limpia, porque las entradas son de la tómbola anterior.
+
 **Registrar números** es una herramienta interna, aparte de las rifas: sirve
 para dejar anotado quién tiene cada número. Tiene su propia cuadrícula de
 100 en el celular; se toca un número (o se canta) y se escribe el nombre.
@@ -48,7 +53,7 @@ premio a dedo.
 |---|---|---|
 | 🖥️ Pantalla grande | `/` | Se proyecta: tambor, historial, marcador, ganador a pantalla completa |
 | 📱 Control remoto | `/?control` | El celular del anfitrión: elige la tómbola, canta, alerta, bloquea |
-| 🤠 La lista del jefe | `/?lista` | Privado: programa los números que saldrán (solo tómbolas de números) |
+| 🤠 La lista del jefe | `/?lista` | Privado: elige la tómbola y programa qué sale y en qué orden (números o nombres) |
 
 ## Los QR guardados no cambian nunca
 

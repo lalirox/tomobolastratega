@@ -114,7 +114,7 @@ describe('motor del juego', () => {
     const cola = [7, 42, 13]
     let state = freshState()
     state = applyAction(state, 'setTombola', { tombola: 'especie' }, T).state
-    state = applyAction(state, 'setQueue', { numbers: cola }, T).state
+    state = applyAction(state, 'setQueue', { entradas: cola.map(String) }, T).state
     const salida: string[] = []
     for (let i = 0; i < cola.length; i++) {
       const t0 = T + i * 100_000
@@ -127,10 +127,38 @@ describe('motor del juego', () => {
   })
 
   test('la lista del jefe ignora duplicados, inválidos y ya cantados', () => {
-    let state = freshState()
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
     state = { ...state, drawn: ['5'] }
-    state = applyAction(state, 'setQueue', { numbers: [5, 5, 0, 101, -3, 'x', 9] }, T).state
-    expect(state.fixedQueue).toEqual([9])
+    state = applyAction(state, 'setQueue', { entradas: ['5', '5', '0', '101', '-3', 'x', '9'] }, T).state
+    expect(state.fixedQueue).toEqual(['9'])
+  })
+
+  test('la lista del jefe también funciona con nombres', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
+    const nombres = ['LORENA QUINTERO RUIZ', 'ALEXA HIDALGO CRUZ']
+    state = applyAction(state, 'setQueue', { entradas: nombres }, T).state
+    expect(state.fixedQueue).toEqual(nombres)
+
+    const salida: string[] = []
+    for (let i = 0; i < nombres.length; i++) {
+      const t0 = T + i * 100_000
+      state = tirar(state, t0)
+      salida.push(state.lastNumber as string)
+    }
+    expect(salida).toEqual(nombres)
+    expect(state.fixedQueue).toEqual([])
+  })
+
+  test('al cambiar de tómbola la lista se queda solo con lo que existe ahí', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
+    state = applyAction(state, 'setQueue', { entradas: ['GIGIO'] }, T).state
+    expect(state.fixedQueue).toEqual([])
+    state = applyAction(state, 'setTombola', { tombola: 'cinco-siete' }, T).state
+    state = applyAction(state, 'setQueue', { entradas: ['GIGIO', 'PAOLA GLZ'] }, T).state
+    expect(state.fixedQueue).toEqual(['GIGIO', 'PAOLA GLZ'])
+    // a otra rifa no se lleva la lista
+    state = applyAction(state, 'setTombola', { tombola: 'mas-once' }, T).state
+    expect(state.fixedQueue).toEqual([])
   })
 
   test('la sirena dura 3.5 s y luego la pantalla vuelve al reposo', () => {
