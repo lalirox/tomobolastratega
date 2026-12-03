@@ -72,6 +72,7 @@ export async function POST(req: NextRequest) {
       'setQueue',
       'setTombola',
       'setPremio',
+      'setAsignacion',
     ].includes(action)
   ) {
     return NextResponse.json({ error: 'bad-action' }, { status: 400, headers: NO_STORE })
@@ -82,6 +83,8 @@ export async function POST(req: NextRequest) {
       numbers: body?.numbers,
       tombola: (body as { tombola?: unknown })?.tombola,
       premio: (body as { premio?: unknown })?.premio,
+      entrada: (body as { entrada?: unknown })?.entrada,
+      nombre: (body as { nombre?: unknown })?.nombre,
     })
     return NextResponse.json({ result, state, store: storeStatus() }, { headers: NO_STORE })
   } catch {

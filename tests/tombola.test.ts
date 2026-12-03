@@ -315,6 +315,42 @@ describe('tómbolas', () => {
     expect(state.progress['especie']?.length).toBe(1)
   })
 
+  test('se puede asignar quién se lleva el número que salió', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
+    state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
+    state = tirar(state, T)
+    const num = state.lastNumber as string
+    // el premio quedó apuntado con la entrada
+    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
+
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: '  JUAN PEREZ  ' }, T).state
+    expect(state.asignaciones['especie']?.[num]?.nombre).toBe('JUAN PEREZ')
+    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
+
+    // vaciar el nombre deja el premio
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: '' }, T).state
+    expect(state.asignaciones['especie']?.[num]?.nombre).toBeUndefined()
+    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
+  })
+
+  test('no se puede asignar a una entrada que no existe', () => {
+    const state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
+    const res = applyAction(state, 'setAsignacion', { entrada: '999', nombre: 'X' }, T)
+    expect(res.result).toBe('busy')
+    expect(res.state.asignaciones['nuevos']).toBeUndefined()
+  })
+
+  test('la nueva ronda borra las asignaciones de la tómbola activa', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
+    state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
+    state = tirar(state, T)
+    const num = state.lastNumber as string
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA' }, T).state
+    expect(state.asignaciones['especie']?.[num]?.nombre).toBe('ANA')
+    state = applyAction(state, 'reset', {}, T + 1).state
+    expect(state.asignaciones['especie']).toEqual({})
+  })
+
   test('un id de tómbola desconocido se ignora', () => {
     const state = freshState()
     const res = applyAction(state, 'setTombola', { tombola: 'inventada' }, T)

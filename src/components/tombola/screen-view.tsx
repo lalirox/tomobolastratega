@@ -315,6 +315,10 @@ export function ScreenView() {
   const premiosDados = def.premiosEspecie
     ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
     : state.drawn.length
+  // Nombre que el anfitrión asignó al número que salió (o al último cantado)
+  const asignadoActual = state.lastNumber
+    ? (state.asignaciones[state.tombola]?.[state.lastNumber]?.nombre ?? null)
+    : null
 
   // Fase que pinta el cuerpo de la pantalla: cuando el número ya se presentó
   // (overlay cerrado, alerta mandada o recarga de la página), la vista es la
@@ -580,6 +584,11 @@ export function ScreenView() {
                 {state.ultimoPremio && (
                   <p className="mt-1 inline-block rounded-full border-2 border-[#8b1a1a]/40 bg-[#8b1a1a]/10 px-4 py-0.5 font-elite text-sm font-bold uppercase tracking-[0.15em] text-[#8b1a1a]">
                     🎁 {state.ultimoPremio}
+                  </p>
+                )}
+                {asignadoActual && (
+                  <p className="mt-1 font-elite text-sm font-bold text-[#8b1a1a]">
+                    Le toca a <span className="uppercase">{asignadoActual}</span>
                   </p>
                 )}
                 <p className="font-elite text-sm text-[#5a3a1c]">

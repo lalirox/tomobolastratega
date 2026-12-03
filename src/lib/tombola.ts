@@ -38,6 +38,11 @@ export interface GameState {
   premiosUsados: Record<string, number>
   /** Premio que se entregó con la última entrada cantada */
   ultimoPremio: string | null
+  /**
+   * Registro de ganadores por tómbola: entrada cantada → { nombre, premio }.
+   * El anfitrión escribe en el celular quién tiene cada número.
+   */
+  asignaciones: Record<string, Record<string, { nombre?: string; premio?: string }>>
 }
 
 const DEF_INICIAL = defOf(DEFAULT_TOMBOLA)
@@ -60,6 +65,7 @@ export const INITIAL_STATE: GameState = {
   premio: null,
   premiosUsados: {},
   ultimoPremio: null,
+  asignaciones: {},
 }
 
 export type Role = 'screen' | 'controller'

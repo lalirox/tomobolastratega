@@ -22,6 +22,10 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
 (el sistema no deja cantar sin premio y va descontando los entregados).
 
+Al salir un número, en el celular aparece **Asignar ganador**: se escribe
+quién tiene ese número y queda ligado a él (con su premio) en una lista
+debajo. La pantalla grande muestra "Le toca a …" en el cartel.
+
 ## Vistas
 
 | Vista | URL | Uso |

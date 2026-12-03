@@ -31,6 +31,7 @@ export function ControllerView() {
     toggleLock,
     setTombola,
     setPremio,
+    setAsignacion,
     store,
   } = useTombola('controller')
   // null = aún no llega la primera sincronización del servicio
@@ -124,6 +125,24 @@ export function ControllerView() {
   const premiosDados = def.premiosEspecie
     ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
     : state.drawn.length
+
+  // ── Asignación de ganadores (solo tómbolas de números) ──
+  const registro = state.asignaciones[state.tombola] ?? {}
+  // Campo no controlado: cambia de número con el `key`, así no hay que
+  // sincronizar estado en un efecto (el valor inicial sale del registro).
+  const entradaRef = useRef<HTMLInputElement>(null)
+
+  const guardarAsignacion = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!state.lastNumber) return
+    playClick()
+    try {
+      navigator.vibrate?.(50)
+    } catch {
+      // sin vibración
+    }
+    setAsignacion(state.lastNumber, (entradaRef.current?.value ?? '').trim())
+  }
 
   const busy = state.phase === 'countdown' || state.phase === 'spinning'
   const empty = state.remaining <= 0
@@ -386,6 +405,74 @@ export function ControllerView() {
           </>
         )}
       </div>
+
+      {/* Asignar quién se lleva el número que salió */}
+      {esNumeros && (
+        <section
+          className="mb-6 w-full max-w-sm rounded-md border-2 border-[#6b4423] bg-[#1c1208]/90 p-3 shadow-[0_10px_24px_rgba(0,0,0,.45)]"
+          aria-label="Asignar ganador del número"
+        >
+          <h2 className="mb-2 text-center font-rye text-base text-[#f3d27a]">Asignar ganador</h2>
+
+          {state.lastNumber ? (
+            <>
+              <p className="text-center font-elite text-xs text-[#c9a97a]">
+                Salió el{' '}
+                <strong className="text-base text-[#f3d27a]">#{state.lastNumber}</strong>
+                {state.ultimoPremio ? ` · ${state.ultimoPremio}` : ''}
+              </p>
+              <form onSubmit={guardarAsignacion} className="mt-2 flex gap-1.5">
+                <input
+                  key={`${state.tombola}:${state.lastNumber}`}
+                  ref={entradaRef}
+                  defaultValue={registro[state.lastNumber]?.nombre ?? ''}
+                  placeholder="¿Quién tiene este número?"
+                  maxLength={60}
+                  aria-label={`Nombre de quien tiene el número ${state.lastNumber}`}
+                  className="min-w-0 flex-1 rounded-md border-2 border-[#5a3a1c] bg-[#f3e6c3] px-2 py-1.5 font-elite text-sm text-[#2b1a0c] placeholder:text-[#8a6a3f]"
+                />
+                <button
+                  type="submit"
+                  className="rounded-md border-2 border-[#5a1010] bg-gradient-to-b from-[#c62828] to-[#8f1512] px-3 py-1.5 font-elite text-sm font-bold text-[#f3e6c3] transition"
+                >
+                  Guardar
+                </button>
+              </form>
+              <p className="mt-1 text-center font-elite text-[10px] text-[#a8987a]">
+                Escribe el nombre y Guardar; queda ligado al número.
+              </p>
+            </>
+          ) : (
+            <p className="text-center font-elite text-xs text-[#c9a97a]">
+              Cuando salga un número, escribe aquí quién lo tiene.
+            </p>
+          )}
+
+          {state.drawn.length > 0 && (
+            <ul className="custom-scroll mt-3 max-h-44 overflow-y-auto rounded-sm border border-[#5a3a1c] bg-[#120b04]/60">
+              {[...state.drawn].reverse().map((n) => {
+                const reg = registro[n]
+                return (
+                  <li
+                    key={n}
+                    className="flex items-center gap-2 border-b border-[#2b1a0c] px-2 py-1 font-elite text-[11px] last:border-b-0"
+                  >
+                    <span className="w-10 shrink-0 font-bold text-[#f3d27a]">#{n}</span>
+                    <span className="min-w-0 flex-1 truncate text-[#d8c49a]">
+                      {reg?.nombre ?? <span className="text-[#8a7a58]">sin asignar</span>}
+                    </span>
+                    {reg?.premio && (
+                      <span className="shrink-0 truncate text-[9px] uppercase tracking-wide text-[#c9a227]">
+                        {reg.premio}
+                      </span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Botón rojo gigante */}
       <div className="flex flex-col items-center">

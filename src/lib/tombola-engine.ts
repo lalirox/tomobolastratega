@@ -28,6 +28,7 @@ export type ActionName =
   | 'setQueue'
   | 'setTombola'
   | 'setPremio'
+  | 'setAsignacion'
 
 /** 'sin-premio': la tómbola de especie exige elegir premio antes de cantar */
 export type ActionResult = 'ok' | 'busy' | 'empty' | 'sin-premio'
@@ -36,6 +37,8 @@ export interface ActionPayload {
   numbers?: unknown
   tombola?: unknown
   premio?: unknown
+  entrada?: unknown
+  nombre?: unknown
 }
 
 /** Estado inicial de una ronda nueva */
@@ -59,6 +62,7 @@ export function freshState(): GameState {
     premio: null,
     premiosUsados: {},
     ultimoPremio: null,
+    asignaciones: {},
   }
 }
 
@@ -135,6 +139,16 @@ export function advance(state: GameState, now: number): GameState {
     const premiosUsados = premio
       ? { ...state.premiosUsados, [premio]: (state.premiosUsados[premio] ?? 0) + 1 }
       : state.premiosUsados
+    // Se apunta qué premio se llevó esta entrada (para el listado final)
+    const asignaciones = premio
+      ? {
+          ...state.asignaciones,
+          [state.tombola]: {
+            ...(state.asignaciones[state.tombola] ?? {}),
+            [picked]: { ...(state.asignaciones[state.tombola]?.[picked] ?? {}), premio },
+          },
+        }
+      : state.asignaciones
 
     return {
       ...state,
@@ -148,6 +162,7 @@ export function advance(state: GameState, now: number): GameState {
       phaseStart: 0,
       ultimoPremio: premio,
       premiosUsados,
+      asignaciones,
       // El premio se elige de nuevo para la siguiente tirada
       premio: def.premiosEspecie ? null : state.premio,
     }
@@ -268,6 +283,31 @@ export function applyAction(
       return { state: { ...state, premio: p }, result: 'ok' }
     }
 
+    case 'setAsignacion': {
+      // El anfitrión escribe en el celular quién tiene el número que salió.
+      const def = defOf(state.tombola)
+      const entrada = typeof payload?.entrada === 'string' ? payload.entrada : ''
+      const nombre = typeof payload?.nombre === 'string' ? payload.nombre.trim().slice(0, 60) : ''
+      if (!def.entradas.includes(entrada)) return { state, result: 'busy' }
+      const actual = state.asignaciones[state.tombola] ?? {}
+      const siguiente = { ...actual }
+      if (nombre) {
+        siguiente[entrada] = { ...(actual[entrada] ?? {}), nombre }
+      } else {
+        // Vaciar el nombre deja solo el premio (o borra la entrada)
+        const previo = actual[entrada]
+        if (previo?.premio) siguiente[entrada] = { premio: previo.premio }
+        else delete siguiente[entrada]
+      }
+      return {
+        state: {
+          ...state,
+          asignaciones: { ...state.asignaciones, [state.tombola]: siguiente },
+        },
+        result: 'ok',
+      }
+    }
+
     case 'reset': {
       // Nueva ronda de la tómbola ACTIVA: se borra su historial y la lista
       // del jefe. Los contadores (alertas, bloqueos, revelaciones) siguen
@@ -288,6 +328,7 @@ export function applyAction(
           ultimoPremio: null,
           premiosUsados: def.premiosEspecie ? {} : state.premiosUsados,
           progress: { ...state.progress, [state.tombola]: [] },
+          asignaciones: { ...state.asignaciones, [state.tombola]: {} },
         },
         result: 'ok',
       }

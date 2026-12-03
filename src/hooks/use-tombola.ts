@@ -153,6 +153,12 @@ export function useTombola(role: Role) {
     [send],
   )
 
+  // Quién se lleva el número que salió (se escribe en el celular)
+  const setAsignacion = useCallback(
+    (entrada: string, nombre: string) => void send('setAsignacion', { entrada, nombre }),
+    [send],
+  )
+
   return {
     state,
     connected,
@@ -167,5 +173,6 @@ export function useTombola(role: Role) {
     toggleLock,
     setTombola,
     setPremio,
+    setAsignacion,
   }
 }

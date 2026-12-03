@@ -85,6 +85,10 @@ export function parseState(raw: string | null): GameState {
             ? parsed.premiosUsados
             : {},
         ultimoPremio: typeof parsed.ultimoPremio === 'string' ? parsed.ultimoPremio : null,
+        asignaciones:
+          parsed.asignaciones && typeof parsed.asignaciones === 'object'
+            ? parsed.asignaciones
+            : {},
       }
     }
   } catch {
@@ -147,7 +151,13 @@ export async function withState(
 export async function applyGameAction(
   store: StateStore,
   action: ActionName,
-  payload: { numbers?: unknown; tombola?: unknown; premio?: unknown } = {},
+  payload: {
+    numbers?: unknown
+    tombola?: unknown
+    premio?: unknown
+    entrada?: unknown
+    nombre?: unknown
+  } = {},
   now: () => number = Date.now,
 ): Promise<{ result: ActionResult; state: GameState }> {
   return withState(
