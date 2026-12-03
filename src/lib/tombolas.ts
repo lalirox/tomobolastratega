@@ -33,6 +33,10 @@ export interface TombolaDef {
   premios: number
   /** Premios en especie: el anfitrión elige cuál se rifa antes de cantar */
   premiosEspecie?: PremioEspecie[]
+  /** Si es false, no se abre el overlay de ganador (modo registro) */
+  presentacion?: boolean
+  /** Solo esta tómbola permite registrar quién tiene cada número */
+  asignable?: boolean
 }
 
 const NUMEROS_100 = Array.from({ length: 100 }, (_, i) => String(i + 1))
@@ -51,6 +55,17 @@ export const TOMBOLAS: TombolaDef[] = [
       { nombre: 'BOCINA JBL', total: 10 },
       { nombre: 'AUDIFONOS BEATS', total: 4 },
     ],
+  },
+  {
+    id: 'asignar',
+    nombre: 'Registrar números',
+    detalle: 'Solo registro: quién tiene cada número',
+    tipo: 'numeros',
+    entradas: NUMEROS_100,
+    premios: 0,
+    // Es una herramienta interna: no anuncia ganador ni tira confeti
+    presentacion: false,
+    asignable: true,
   },
   {
     id: 'nuevos',

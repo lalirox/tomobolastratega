@@ -284,10 +284,13 @@ export function applyAction(
     }
 
     case 'setAsignacion': {
-      // El anfitrión escribe en el celular quién tiene el número que salió.
+      // El anfitrión escribe en el celular quién tiene cada número.
+      // Solo la tómbola de registro permite esto: las rifas de premios no
+      // se tocan para que nadie pueda malinterpretar una asignación.
       const def = defOf(state.tombola)
       const entrada = typeof payload?.entrada === 'string' ? payload.entrada : ''
       const nombre = typeof payload?.nombre === 'string' ? payload.nombre.trim().slice(0, 60) : ''
+      if (!def.asignable) return { state, result: 'busy' }
       if (!def.entradas.includes(entrada)) return { state, result: 'busy' }
       const actual = state.asignaciones[state.tombola] ?? {}
       const siguiente = { ...actual }

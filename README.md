@@ -13,6 +13,7 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 | Tómbola | Entradas | Premios |
 |---|---|---|
 | Premios en especie | 100 números | 20 (viajes, bocinas, audífonos) |
+| Registrar números | 100 números | — (solo registro) |
 | Menos de 2 años | 10 nombres | 5 de $1,000 |
 | 3 a 4 años | 26 nombres | 10 de $1,500 |
 | 5 a 7 años | 13 nombres | 5 de $3,000 |
@@ -22,9 +23,14 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
 (el sistema no deja cantar sin premio y va descontando los entregados).
 
-Al salir un número, en el celular aparece **Asignar ganador**: se escribe
-quién tiene ese número y queda ligado a él (con su premio) en una lista
-debajo. La pantalla grande muestra "Le toca a …" en el cartel.
+**Registrar números** es una herramienta interna, aparte de las rifas: sirve
+para dejar anotado quién tiene cada número. Tiene su propia cuadrícula de
+100 en el celular; se toca un número (o se canta) y se escribe el nombre.
+Queda guardado por tómbola y "Nueva Ronda" solo borra ese registro.
+
+A propósito, **las rifas de premios no permiten escribir nombres**: el
+sistema rechaza esa acción, para que nadie pueda pensar que se asigna el
+premio a dedo.
 
 ## Vistas
 

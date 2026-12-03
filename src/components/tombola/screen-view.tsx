@@ -197,12 +197,18 @@ export function ScreenView() {
     }
 
     if (p.winner !== null) {
-      const numero = p.winner
-      queueMicrotask(() => {
-        setWinnerNumber(numero)
-        setPresented(false)
-      })
-      playFanfare()
+      // La tómbola de registro no anuncia ganador: el número se ve en el
+      // tambor y en el cartel, y el anfitrión asigna desde el celular.
+      if (defOf(state.tombola).presentacion === false) {
+        queueMicrotask(() => setPresented(true))
+      } else {
+        const numero = p.winner
+        queueMicrotask(() => {
+          setWinnerNumber(numero)
+          setPresented(false)
+        })
+        playFanfare()
+      }
     }
 
     if (p.close) {
@@ -216,7 +222,7 @@ export function ScreenView() {
     }
 
     if (p.roll) playRoll()
-  }, [state.phase, state.lastNumber, state.revealSeq, connected])
+  }, [state.phase, state.lastNumber, state.revealSeq, state.tombola, connected])
 
   // Números que parpadean mientras gira el tambor
   useEffect(() => {
@@ -315,6 +321,10 @@ export function ScreenView() {
   const premiosDados = def.premiosEspecie
     ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
     : state.drawn.length
+  // La tómbola de registro no reparte premios: cuenta números asignados
+  const esRegistro = def.asignable === true
+  const asignados = Object.values(state.asignaciones[state.tombola] ?? {}).filter((x) => x.nombre)
+    .length
   // Nombre que el anfitrión asignó al número que salió (o al último cantado)
   const asignadoActual = state.lastNumber
     ? (state.asignaciones[state.tombola]?.[state.lastNumber]?.nombre ?? null)
@@ -541,7 +551,9 @@ export function ScreenView() {
                 PROGRESO DE LA RONDA · {pct}%
               </p>
               <p className="mt-1 text-center font-elite text-[11px] tracking-[0.12em] text-[#e8c877]">
-                PREMIOS ENTREGADOS · {premiosDados} de {premiosDeLaRifa}
+                {esRegistro
+                  ? `ASIGNADOS · ${asignados} de ${def.entradas.length}`
+                  : `PREMIOS ENTREGADOS · ${premiosDados} de ${premiosDeLaRifa}`}
               </p>
             </div>
           </section>

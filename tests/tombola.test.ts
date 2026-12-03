@@ -221,6 +221,7 @@ describe('tómbolas', () => {
   test('están las seis y cada una con sus entradas', () => {
     expect(TOMBOLAS.map((t) => t.id)).toEqual([
       'especie',
+      'asignar',
       'nuevos',
       'tres-cuatro',
       'cinco-siete',
@@ -315,40 +316,54 @@ describe('tómbolas', () => {
     expect(state.progress['especie']?.length).toBe(1)
   })
 
-  test('se puede asignar quién se lleva el número que salió', () => {
+  test('la tómbola de registro asigna quién tiene cada número', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'asignar' }, T).state
+    expect(state.total).toBe(100)
+    expect(defOf('asignar').asignable).toBe(true)
+    expect(defOf('asignar').presentacion).toBe(false)
+
+    // se asigna un número cualquiera, salga o no en la tirada
+    state = applyAction(state, 'setAsignacion', { entrada: '4', nombre: '  JUAN PEREZ  ' }, T).state
+    expect(state.asignaciones['asignar']?.['4']?.nombre).toBe('JUAN PEREZ')
+
+    // y se puede corregir o borrar
+    state = applyAction(state, 'setAsignacion', { entrada: '4', nombre: 'JUAN P. PEREZ' }, T).state
+    expect(state.asignaciones['asignar']?.['4']?.nombre).toBe('JUAN P. PEREZ')
+    state = applyAction(state, 'setAsignacion', { entrada: '4', nombre: '' }, T).state
+    expect(state.asignaciones['asignar']?.['4']).toBeUndefined()
+  })
+
+  test('las rifas de premios NO permiten asignar (para no malinterpretar)', () => {
     let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
     state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
     state = tirar(state, T)
     const num = state.lastNumber as string
-    // el premio quedó apuntado con la entrada
-    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
+    const res = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA' }, T)
+    expect(res.result).toBe('busy')
+    expect(res.state.asignaciones['especie']?.[num]?.nombre).toBeUndefined()
 
-    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: '  JUAN PEREZ  ' }, T).state
-    expect(state.asignaciones['especie']?.[num]?.nombre).toBe('JUAN PEREZ')
-    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
-
-    // vaciar el nombre deja el premio
-    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: '' }, T).state
-    expect(state.asignaciones['especie']?.[num]?.nombre).toBeUndefined()
-    expect(state.asignaciones['especie']?.[num]?.premio).toBe('BOCINA JBL')
+    const nombres = applyAction(
+      applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state,
+      'setAsignacion',
+      { entrada: 'GIGIO', nombre: 'X' },
+      T,
+    )
+    expect(nombres.result).toBe('busy')
   })
 
   test('no se puede asignar a una entrada que no existe', () => {
-    const state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
+    const state = applyAction(freshState(), 'setTombola', { tombola: 'asignar' }, T).state
     const res = applyAction(state, 'setAsignacion', { entrada: '999', nombre: 'X' }, T)
     expect(res.result).toBe('busy')
-    expect(res.state.asignaciones['nuevos']).toBeUndefined()
+    expect(res.state.asignaciones['asignar']).toBeUndefined()
   })
 
   test('la nueva ronda borra las asignaciones de la tómbola activa', () => {
-    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
-    state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
-    state = tirar(state, T)
-    const num = state.lastNumber as string
-    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA' }, T).state
-    expect(state.asignaciones['especie']?.[num]?.nombre).toBe('ANA')
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'asignar' }, T).state
+    state = applyAction(state, 'setAsignacion', { entrada: '7', nombre: 'ANA' }, T).state
+    expect(state.asignaciones['asignar']?.['7']?.nombre).toBe('ANA')
     state = applyAction(state, 'reset', {}, T + 1).state
-    expect(state.asignaciones['especie']).toEqual({})
+    expect(state.asignaciones['asignar']).toEqual({})
   })
 
   test('un id de tómbola desconocido se ignora', () => {
