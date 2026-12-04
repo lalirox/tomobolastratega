@@ -139,7 +139,7 @@ export const TOMBOLAS: TombolaDef[] = [
       'DAVID ZARATE',
       'JANTEY ROSALES',
       'ALFREDO HDZ',
-      'DANIELA MTZ',
+      'DANIELA MARTINEZ',
       'PAOLA GLZ',
     ],
   },
