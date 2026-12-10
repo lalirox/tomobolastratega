@@ -81,28 +81,39 @@ function AsignadorNumeros({
       </p>
 
       {objetivo ? (
-        <form onSubmit={guardar} className="flex gap-1.5">
-          <span
-            className="flex items-center rounded-md border-2 border-[#c9a227] bg-[#2b1a0c] px-2 font-rye text-lg text-[#f3d27a]"
-            aria-hidden="true"
-          >
-            #{objetivo}
-          </span>
-          <input
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            placeholder="¿Quién tiene este número?"
-            maxLength={60}
-            aria-label={`Nombre de quien tiene el número ${objetivo}`}
-            className="min-w-0 flex-1 rounded-md border-2 border-[#5a3a1c] bg-[#f3e6c3] px-2 py-1.5 font-elite text-sm text-[#2b1a0c] placeholder:text-[#8a6a3f]"
-          />
-          <button
-            type="submit"
-            className="rounded-md border-2 border-[#5a1010] bg-gradient-to-b from-[#c62828] to-[#8f1512] px-3 py-1.5 font-elite text-sm font-bold text-[#f3e6c3]"
-          >
-            Guardar
-          </button>
-        </form>
+        <>
+          {/* El número que se está asignando, bien grande: es el dato que
+              el anfitrión necesita ver de un golpe en el celular */}
+          <div className="mb-2 flex items-center justify-center gap-3 rounded-md border-2 border-[#c9a227] bg-gradient-to-b from-[#2b1a0c] to-[#140d06] px-3 py-1.5 shadow-[0_0_20px_rgba(201,162,39,.3)]">
+            <span className="font-elite text-[10px] uppercase leading-tight tracking-[0.2em] text-[#c9a97a]">
+              Número
+              <br />
+              a asignar
+            </span>
+            <span
+              className="font-rye text-5xl leading-none text-[#f3d27a] drop-shadow-[0_3px_0_rgba(0,0,0,.65)]"
+              aria-label={`Número ${objetivo}`}
+            >
+              {objetivo}
+            </span>
+          </div>
+          <form onSubmit={guardar} className="flex gap-1.5">
+            <input
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="¿Quién tiene este número?"
+              maxLength={60}
+              aria-label={`Nombre de quien tiene el número ${objetivo}`}
+              className="min-w-0 flex-1 rounded-md border-2 border-[#5a3a1c] bg-[#f3e6c3] px-2 py-1.5 font-elite text-sm text-[#2b1a0c] placeholder:text-[#8a6a3f]"
+            />
+            <button
+              type="submit"
+              className="rounded-md border-2 border-[#5a1010] bg-gradient-to-b from-[#c62828] to-[#8f1512] px-3 py-1.5 font-elite text-sm font-bold text-[#f3e6c3]"
+            >
+              Guardar
+            </button>
+          </form>
+        </>
       ) : (
         <p className="text-center font-elite text-xs text-[#c9a97a]">
           Canta un número o toca uno de la cuadrícula para asignarlo.
