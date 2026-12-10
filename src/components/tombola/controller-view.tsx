@@ -18,6 +18,7 @@ import { BrandY, StrategaLogo } from '@/components/tombola/brand'
 import { StoreWarning } from '@/components/tombola/store-warning'
 import { TOMBOLAS, defOf } from '@/lib/tombolas'
 import { TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
+import { nombreDe } from '@/lib/registro'
 import { playClick, playFanfare, playJackpot, playRoll, playTick, preloadSounds, primeAudio } from '@/lib/sounds'
 
 /**
@@ -315,6 +316,8 @@ export function ControllerView() {
 
   // ── Registro de números (solo en la tómbola "Registrar números") ──
   const registro = state.asignaciones[state.tombola] ?? {}
+  // Nombre ligado al número que acaba de salir (lo llena "Registrar números")
+  const nombreDelNumero = nombreDe(state, state.lastNumber)
 
   const busy = state.phase === 'countdown' || state.phase === 'spinning'
   const empty = state.remaining <= 0
@@ -559,6 +562,11 @@ export function ControllerView() {
             >
               {state.lastNumber}
             </p>
+            {nombreDelNumero && (
+              <p className="mt-1 break-words font-elite text-sm font-bold uppercase tracking-wide text-[#8b1a1a]">
+                {nombreDelNumero}
+              </p>
+            )}
             {state.ultimoPremio && (
               <p className="mt-1 font-elite text-xs font-bold uppercase tracking-wide text-[#8b1a1a]">
                 🎁 {state.ultimoPremio}

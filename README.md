@@ -34,6 +34,12 @@ para dejar anotado quién tiene cada número. Tiene su propia cuadrícula de
 100 en el celular; se toca un número (o se canta) y se escribe el nombre.
 Queda guardado por tómbola y "Nueva Ronda" solo borra ese registro.
 
+**Los nombres entran a las rifas**: cuando un número está ligado a una
+persona, al cantarse sale **su nombre** en lugar del número —en el overlay
+del ganador, el tambor, el cartel, los últimos cantados y el celular— y el
+número queda como dato secundario ("NÚMERO 4"). Se resuelve en vivo desde el
+registro, así que si corriges un nombre se refleja al instante.
+
 Para **revisar la lista**: en el celular, dentro de "Registro de números",
 el botón **Lista (N)** muestra "#4 — PEDRO HERNANDEZ…" en orden de número,
 con **Editar** en cada renglón y **CSV** para descargarla. En la pantalla

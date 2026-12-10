@@ -17,6 +17,7 @@ import type { Phase } from '@/lib/tombola'
 import { decidePresentation } from '@/lib/tombola-present'
 import { defOf } from '@/lib/tombolas'
 import { construirRegistroMd, descargarArchivo } from '@/lib/registro-export'
+import { nombreDe, registroDe } from '@/lib/registro'
 import { TAMANO_MEDALLON, TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
 import { Drum } from '@/components/tombola/drum'
 import { HistoryGrid } from '@/components/tombola/history-grid'
@@ -327,8 +328,15 @@ export function ScreenView() {
   const asignados = Object.values(state.asignaciones[state.tombola] ?? {}).filter((x) => x.nombre)
     .length
   // Registro de números (herramienta interna) para exportarlo
-  const registroNumeros = state.asignaciones['asignar'] ?? {}
+  const registroNumeros = registroDe(state)
   const registradosTotal = Object.values(registroNumeros).filter((x) => x.nombre).length
+  // Si el número está ligado a una persona (Registrar números), se muestra
+  // su nombre en lugar del número en las rifas.
+  const nombreDelUltimo = nombreDe(state, state.lastNumber)
+  const nombreDelGanador = nombreDe(state, winnerNumber)
+  const hayRegistro = registradosTotal > 0
+  // Con registro cargado, "Últimos cantados" usa píldoras con el nombre
+  const usaPills = !esNumeros || hayRegistro
   const exportarRegistro = () => {
     const md = construirRegistroMd(registroNumeros, defOf('asignar').entradas.length)
     const fecha = new Date().toISOString().slice(0, 10)
@@ -395,7 +403,8 @@ export function ScreenView() {
           sigue corriendo detrás del overlay. */}
       {winnerNumber !== null && (
         <WinnerOverlay
-          entrada={winnerNumber}
+          entrada={nombreDelGanador ?? winnerNumber}
+          numero={nombreDelGanador ? winnerNumber : null}
           round={state.drawn.length}
           remaining={state.remaining}
           premio={state.ultimoPremio}
@@ -627,7 +636,7 @@ export function ScreenView() {
             phase={displayPhase}
             countdown={state.countdown}
             flicker={esNumeros ? flicker : null}
-            lastNumber={state.lastNumber}
+            lastNumber={nombreDelUltimo ?? state.lastNumber}
           />
 
           {/* Cartel del resultado */}
@@ -639,20 +648,24 @@ export function ScreenView() {
             {displayPhase === 'revealed' && state.lastNumber !== null ? (
               <>
                 <p className="font-elite text-sm uppercase tracking-[0.3em] text-[#8b1a1a]">
-                  {esNumeros ? '¡Se cantó el número!' : '¡Salió el nombre!'}
+                  {nombreDelUltimo
+                    ? `¡Se cantó el número ${state.lastNumber}!`
+                    : esNumeros
+                      ? '¡Se cantó el número!'
+                      : '¡Salió el nombre!'}
                 </p>
                 <p
                   key={state.lastNumber}
-                  className={`animate-pop break-words font-rye leading-tight text-[#8b1a1a] drop-shadow-[0_3px_0_rgba(0,0,0,.15)] ${TAMANO_MEDALLON[tamanoEntrada(state.lastNumber)]}`}
+                  className={`animate-pop break-words font-rye leading-tight text-[#8b1a1a] drop-shadow-[0_3px_0_rgba(0,0,0,.15)] ${TAMANO_MEDALLON[tamanoEntrada(nombreDelUltimo ?? state.lastNumber)]}`}
                 >
-                  {state.lastNumber}
+                  {nombreDelUltimo ?? state.lastNumber}
                 </p>
                 {state.ultimoPremio && (
                   <p className="mt-1 inline-block rounded-full border-2 border-[#8b1a1a]/40 bg-[#8b1a1a]/10 px-4 py-0.5 font-elite text-sm font-bold uppercase tracking-[0.15em] text-[#8b1a1a]">
                     🎁 {state.ultimoPremio}
                   </p>
                 )}
-                {asignadoActual && (
+                {!nombreDelUltimo && asignadoActual && (
                   <p className="mt-1 font-elite text-sm font-bold text-[#8b1a1a]">
                     Le toca a <span className="uppercase">{asignadoActual}</span>
                   </p>
@@ -717,33 +730,41 @@ export function ScreenView() {
                 Aún no ha caído nada. ¡Presiona el botón rojo!
               </p>
             ) : (
-              <ul className={esNumeros ? 'flex flex-wrap gap-2' : 'flex flex-col gap-1.5'}>
-                {recent.map((n, i) => (
-                  <li
-                    key={`${n}-${i}`}
-                    className={
-                      esNumeros
-                        ? `flex h-11 w-11 flex-col items-center justify-center rounded-full border-2 font-elite font-bold shadow ${
-                            i === 0
-                              ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
-                              : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
-                          }`
-                        : `flex items-center gap-2 rounded-md border-2 px-2 py-1 font-elite shadow ${
-                            i === 0
-                              ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c] font-bold'
-                              : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
-                          }`
-                    }
-                    title={i === 0 ? 'Último cantado' : `Anterior: hace ${i}`}
-                  >
-                    <span className="shrink-0 text-[8px] leading-none opacity-70">
-                      #{state.drawn.length - i}
-                    </span>
-                    <span className={`leading-tight ${esNumeros ? 'text-sm' : `truncate ${TAMANO_TARJETA[tamanoEntrada(n)]}`}`}>
-                      {n}
-                    </span>
-                  </li>
-                ))}
+              <ul className={usaPills ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
+                {recent.map((n, i) => {
+                  const nombre = esNumeros ? nombreDe(state, n) : null
+                  const etiqueta = nombre ? `${n} · ${nombre}` : n
+                  return (
+                    <li
+                      key={`${n}-${i}`}
+                      className={
+                        usaPills
+                          ? `flex items-center gap-2 rounded-md border-2 px-2 py-1 font-elite shadow ${
+                              i === 0
+                                ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c] font-bold'
+                                : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                            }`
+                          : `flex h-11 w-11 flex-col items-center justify-center rounded-full border-2 font-elite font-bold shadow ${
+                              i === 0
+                                ? 'animate-pop border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] text-[#2b1a0c]'
+                                : 'border-[#9c8a66] bg-[#f3e6c3] text-[#3b2314]'
+                            }`
+                      }
+                      title={i === 0 ? 'Último cantado' : `Anterior: hace ${i}`}
+                    >
+                      <span className="shrink-0 text-[8px] leading-none opacity-70">
+                        #{state.drawn.length - i}
+                      </span>
+                      <span
+                        className={`leading-tight ${
+                          usaPills ? `truncate ${TAMANO_TARJETA[tamanoEntrada(etiqueta)]}` : 'text-sm'
+                        }`}
+                      >
+                        {etiqueta}
+                      </span>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </section>

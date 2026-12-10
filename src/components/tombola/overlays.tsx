@@ -42,8 +42,10 @@ export function AlertOverlay() {
 }
 
 interface WinnerOverlayProps {
-  /** Lo que salió: un número ("7") o un nombre ("ANA LAURA GUTIERREZ") */
+  /** Lo que sale: un número ("7") o el nombre de quien lo tiene */
   entrada: string
+  /** Número original cuando `entrada` es el nombre (para no perder el dato) */
+  numero?: string | null
   round: number
   remaining: number
   /** Premio en especie que se entrega con esta entrada (si aplica) */
@@ -64,6 +66,7 @@ interface WinnerOverlayProps {
  */
 export function WinnerOverlay({
   entrada,
+  numero = null,
   round,
   remaining,
   premio = null,
@@ -126,6 +129,11 @@ export function WinnerOverlay({
         >
           {entrada}
         </p>
+        {numero && (
+          <p className="animate-fade-in font-elite text-[clamp(12px,2vw,26px)] tracking-[0.4em] text-[#c9a97a]">
+            NÚMERO {numero}
+          </p>
+        )}
         {premio && (
           <p className="animate-pop mt-1 rounded-full border-2 border-[#c9a227] bg-[#2b1a0c]/80 px-5 py-1 font-elite text-[clamp(14px,2.4vw,30px)] font-bold uppercase tracking-[0.2em] text-[#f3d27a]">
             🎁 {premio}

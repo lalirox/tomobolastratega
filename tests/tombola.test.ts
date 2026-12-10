@@ -25,6 +25,7 @@ import { decidePresentation } from '../src/lib/tombola-present'
 import { diagnoseStore, evalBody } from '../src/lib/tombola-store'
 import { TOMBOLAS, defOf } from '../src/lib/tombolas'
 import { construirRegistroMd } from '../src/lib/registro-export'
+import { nombreDe, registroDe } from '../src/lib/registro'
 import type { GameState } from '../src/lib/tombola'
 
 const T = 1_700_000_000_000
@@ -403,6 +404,21 @@ describe('tómbolas', () => {
       T,
     )
     expect(nombres.result).toBe('busy')
+  })
+
+  test('el registro liga número y persona para mostrarla en las rifas', () => {
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'asignar' }, T).state
+    state = applyAction(state, 'setAsignacion', { entrada: '4', nombre: 'PEDRO HERNANDEZ' }, T).state
+
+    expect(registroDe(state)['4']?.nombre).toBe('PEDRO HERNANDEZ')
+    expect(nombreDe(state, '4')).toBe('PEDRO HERNANDEZ')
+    // un número sin ligar y una entrada nula no devuelven nombre
+    expect(nombreDe(state, '99')).toBeNull()
+    expect(nombreDe(state, null)).toBeNull()
+
+    // las rifas leen el mismo registro aunque la tómbola activa sea otra
+    const enRifa = applyAction(state, 'setTombola', { tombola: 'especie' }, T + 1).state
+    expect(nombreDe(enRifa, '4')).toBe('PEDRO HERNANDEZ')
   })
 
   test('no se puede asignar a una entrada que no existe', () => {
