@@ -19,6 +19,7 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 | 5 a 7 años | 13 nombres | 5 de $3,000 |
 | 8 a 10 años | 12 nombres | 5 de $5,000 |
 | Más de 11 años | 12 nombres | 5 de $10,000 |
+| **RIFA FINAL** (roja) | 100 números | 1 de $15,000 |
 
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
 (el sistema no deja cantar sin premio y va descontando los entregados).

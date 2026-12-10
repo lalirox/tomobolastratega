@@ -429,10 +429,27 @@ export function ScreenView() {
           </div>
 
           {/* Rifa activa: se ve de un golpe qué tómbola está en juego */}
-          <span className="inline-flex min-w-0 items-center gap-2 rounded-full border-2 border-[#c9a227]/70 bg-[#2b1a0c] px-3 py-1.5 shadow-[0_4px_14px_rgba(0,0,0,.5)] sm:px-4">
-            <Trophy className="h-4 w-4 shrink-0 text-[#c9a227]" aria-hidden="true" />
-            <span className="truncate font-rye text-sm text-[#f3d27a] sm:text-base">{def.nombre}</span>
-            <span className="hidden shrink-0 font-elite text-[11px] tracking-wide text-[#c9a88a] md:inline">
+          <span
+            className={`inline-flex min-w-0 items-center gap-2 rounded-full border-2 px-3 py-1.5 shadow-[0_4px_14px_rgba(0,0,0,.5)] sm:px-4 ${
+              def.destacada
+                ? 'border-[#f3d27a] bg-gradient-to-b from-[#c62828] to-[#8f1512]'
+                : 'border-[#c9a227]/70 bg-[#2b1a0c]'
+            }`}
+          >
+            <Trophy
+              className={`h-4 w-4 shrink-0 ${def.destacada ? 'text-[#f3d27a]' : 'text-[#c9a227]'}`}
+              aria-hidden="true"
+            />
+            <span
+              className={`truncate font-rye text-sm sm:text-base ${def.destacada ? 'text-white' : 'text-[#f3d27a]'}`}
+            >
+              {def.nombre}
+            </span>
+            <span
+              className={`hidden shrink-0 font-elite text-[11px] tracking-wide md:inline ${
+                def.destacada ? 'text-[#ffd9cf]' : 'text-[#c9a88a]'
+              }`}
+            >
               · {def.detalle}
             </span>
           </span>

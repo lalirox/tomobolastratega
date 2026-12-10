@@ -256,6 +256,7 @@ describe('tómbolas', () => {
       'cinco-siete',
       'ocho-diez',
       'mas-once',
+      'final',
     ])
     expect(defOf('nuevos').entradas.length).toBe(10)
     expect(defOf('tres-cuatro').entradas.length).toBe(26)
@@ -263,6 +264,30 @@ describe('tómbolas', () => {
     expect(defOf('ocho-diez').entradas.length).toBe(12)
     expect(defOf('mas-once').entradas.length).toBe(12)
     expect(defOf('especie').entradas.length).toBe(100)
+  })
+
+  test('la RIFA FINAL juega otra vez los 100 números con un premio', () => {
+    const def = defOf('final')
+    expect(def.entradas.length).toBe(100)
+    expect(def.premios).toBe(1)
+    expect(def.destacada).toBe(true)
+    // anuncia ganador como las demás (no es la tómbola de registro)
+    expect(def.presentacion).not.toBe(false)
+    // no pide elegir premio antes de cantar
+    expect(def.premiosEspecie).toBeUndefined()
+
+    // aunque la de especie ya haya cantado, la final empieza de cero
+    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
+    state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
+    state = tirar(state, T)
+    expect(state.drawn.length).toBe(1)
+
+    state = applyAction(state, 'setTombola', { tombola: 'final' }, T + 1).state
+    expect(state.drawn).toEqual([])
+    expect(state.total).toBe(100)
+    // y se puede cantar sin elegir nada
+    const res = applyAction(state, 'press', {}, T + 2)
+    expect(res.result).toBe('ok')
   })
 
   test('cambiar de tómbola conserva el progreso de cada una', () => {

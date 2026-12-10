@@ -218,13 +218,21 @@ export function MaestroView() {
                 }}
                 aria-pressed={activa}
                 className={`rounded-md border-2 px-2 py-1.5 text-left font-elite text-[11px] leading-tight transition active:scale-95 ${
-                  activa
-                    ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] font-bold text-[#2b1a0c] shadow-[0_4px_10px_rgba(0,0,0,.45)]'
-                    : 'border-[#5a3a1c] bg-[#241608] text-[#d8c49a] hover:bg-[#33200f]'
+                  t.destacada
+                    ? activa
+                      ? 'border-[#f3d27a] bg-gradient-to-b from-[#e04b3a] to-[#b3261c] font-bold text-white shadow-[0_0_18px_rgba(224,75,58,.6)]'
+                      : 'border-[#7f1010] bg-gradient-to-b from-[#c62828] to-[#8f1512] text-[#fff3e0] hover:brightness-110'
+                    : activa
+                      ? 'border-[#c9a227] bg-gradient-to-b from-[#e0bd6a] to-[#c9a227] font-bold text-[#2b1a0c] shadow-[0_4px_10px_rgba(0,0,0,.45)]'
+                      : 'border-[#5a3a1c] bg-[#241608] text-[#d8c49a] hover:bg-[#33200f]'
                 }`}
               >
                 <span className="block truncate">{t.nombre}</span>
-                <span className={`mt-0.5 block text-[9px] ${activa ? 'text-[#5a3a1c]' : 'text-[#a08a60]'}`}>
+                <span
+                  className={`mt-0.5 block text-[9px] ${
+                    t.destacada ? 'text-[#ffe1d8]' : activa ? 'text-[#5a3a1c]' : 'text-[#a08a60]'
+                  }`}
+                >
                   {t.detalle}
                 </span>
               </button>

@@ -35,6 +35,8 @@ export interface TombolaDef {
   premiosEspecie?: PremioEspecie[]
   /** Si es false, no se abre el overlay de ganador (modo registro) */
   presentacion?: boolean
+  /** Se pinta en rojo en el selector (la rifa de cierre) */
+  destacada?: boolean
   /** Solo esta tómbola permite registrar quién tiene cada número */
   asignable?: boolean
 }
@@ -184,6 +186,15 @@ export const TOMBOLAS: TombolaDef[] = [
       'SRA LULU',
       'CESAR PACHECO',
     ],
+  },
+  {
+    id: 'final',
+    nombre: 'RIFA FINAL',
+    detalle: '1 premio de $15,000 · vuelven los 100 números',
+    tipo: 'numeros',
+    entradas: NUMEROS_100,
+    premios: 1,
+    destacada: true,
   },
 ]
 
