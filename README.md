@@ -22,7 +22,7 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 | **RIFA FINAL** (roja) | 100 números | 1 de $15,000 |
 
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
-(el sistema no deja cantar sin premio y va descontando los entregados).
+(el sistema no deja cantar sin premio).
 
 La **lista del jefe** (`/?lista`) también respeta la tómbola: ahí se elige
 cuál está en juego y se programa el orden de sus entradas —sirve igual para
@@ -46,13 +46,17 @@ con **Editar** en cada renglón y **CSV** para descargarla. En la pantalla
 grande el panel izquierdo muestra esa misma lista completa ("#n — nombre" o
 "sin asignar") mientras esa tómbola está activa.
 
-Para **exportar**: en la pantalla grande, el botón **Exportar registro** de
-la cabecera descarga un `.md` (texto plano) con la tabla de asignados, el
-total y los números que faltan por asignar.
+Para **exportar**: cada tómbola baja su propio **CSV** con los ganadores
+guardados, en el orden en que salieron (`entrada,persona,premio`). Está en
+el celular ("Descargar CSV") y en la pantalla grande (botón **Exportar CSV**
+de la cabecera, con el contador). Las entradas sin guardar no se exportan.
 
-A propósito, **las rifas de premios no permiten escribir nombres**: el
-sistema rechaza esa acción, para que nadie pueda pensar que se asigna el
-premio a dedo.
+**Guardar ganador (en todas las rifas)**: al salir una entrada, en el
+celular aparece *Guardar ganador* con la entrada, su premio y un campo para
+escribir quién se lo lleva. **El premio se descuenta solo al guardar**: si
+la persona no llegó, no se guarda y el premio sigue disponible para la
+siguiente tirada. Los que quedaron sin guardar se ven en rojo en la lista
+("sin guardar"), y guardar dos veces no duplica el conteo.
 
 ## Vistas
 

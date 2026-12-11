@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────
 import type { GameState } from './tombola'
 import { DEFAULT_TOMBOLA, defOf, existeTombola } from './tombolas'
+import { contarPremios } from './registro'
 
 export const TOTAL_NUMBERS = 100
 export const COUNTDOWN_FROM = 5
@@ -138,9 +139,9 @@ export function advance(state: GameState, now: number): GameState {
     const drawn = [...state.drawn, picked]
     // Premio en especie que se entrega con esta entrada (si aplica)
     const premio = def.premiosEspecie ? state.premio : null
-    const premiosUsados = premio
-      ? { ...state.premiosUsados, [premio]: (state.premiosUsados[premio] ?? 0) + 1 }
-      : state.premiosUsados
+    // OJO: el premio NO se descuenta aquí. Se apunta cuál tocaba y el
+    // contador baja solo cuando el anfitrión guarda al ganador: si la
+    // persona no llegó, el premio sigue disponible.
     // Se apunta qué premio se llevó esta entrada (para el listado final)
     const asignaciones = premio
       ? {
@@ -163,7 +164,6 @@ export function advance(state: GameState, now: number): GameState {
       revealSeq: state.revealSeq + 1,
       phaseStart: 0,
       ultimoPremio: premio,
-      premiosUsados,
       asignaciones,
       // El premio se elige de nuevo para la siguiente tirada
       premio: def.premiosEspecie ? null : state.premio,
@@ -288,13 +288,14 @@ export function applyAction(
     }
 
     case 'setAsignacion': {
-      // El anfitrión escribe en el celular quién tiene cada número.
-      // Solo la tómbola de registro permite esto: las rifas de premios no
-      // se tocan para que nadie pueda malinterpretar una asignación.
+      // El anfitrión guarda al ganador de la entrada cantada (o liga un
+      // número con su persona en "Registrar números").
+      //
+      // El premio se descuenta AQUÍ, no al cantar: si la persona no llegó
+      // el anfitrión no guarda y el premio sigue disponible.
       const def = defOf(state.tombola)
       const entrada = typeof payload?.entrada === 'string' ? payload.entrada : ''
       const nombre = typeof payload?.nombre === 'string' ? payload.nombre.trim().slice(0, 60) : ''
-      if (!def.asignable) return { state, result: 'busy' }
       if (!def.entradas.includes(entrada)) return { state, result: 'busy' }
       const actual = state.asignaciones[state.tombola] ?? {}
       const siguiente = { ...actual }
@@ -310,6 +311,10 @@ export function applyAction(
         state: {
           ...state,
           asignaciones: { ...state.asignaciones, [state.tombola]: siguiente },
+          // Se recalcula completo: guardar dos veces no duplica el conteo
+          premiosUsados: def.premiosEspecie
+            ? contarPremios(siguiente)
+            : state.premiosUsados,
         },
         result: 'ok',
       }

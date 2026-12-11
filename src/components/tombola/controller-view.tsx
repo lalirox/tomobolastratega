@@ -18,7 +18,8 @@ import { BrandY, StrategaLogo } from '@/components/tombola/brand'
 import { StoreWarning } from '@/components/tombola/store-warning'
 import { TOMBOLAS, defOf } from '@/lib/tombolas'
 import { TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
-import { nombreDe } from '@/lib/registro'
+import { contarGuardados, nombreDe, ordenDeGuardados } from '@/lib/registro'
+import { construirGanadoresCsv, descargarArchivo } from '@/lib/registro-export'
 import { playClick, playFanfare, playJackpot, playRoll, playTick, preloadSounds, primeAudio } from '@/lib/sounds'
 
 /**
@@ -30,10 +31,12 @@ function AsignadorNumeros({
   ultimo,
   registro,
   onGuardar,
+  onExportar,
 }: {
   ultimo: string | null
   registro: Record<string, { nombre?: string; premio?: string }>
   onGuardar: (entrada: string, nombre: string) => void
+  onExportar: () => void
 }) {
   const [objetivo, setObjetivo] = useState<string>(ultimo ?? '')
   const [texto, setTexto] = useState<string>(ultimo ? (registro[ultimo]?.nombre ?? '') : '')
@@ -56,19 +59,7 @@ function AsignadorNumeros({
     .sort((a, b) => Number(a[0]) - Number(b[0])) as Array<[string, { nombre?: string }]>
   const asignados = asignadosLista.length
 
-  const descargarCsv = () => {
-    const filas = [
-      'numero,nombre',
-      ...asignadosLista.map(([n, v]) => `${n},"${(v.nombre ?? '').replace(/"/g, '""')}"`),
-    ]
-    const blob = new Blob([filas.join('\n')], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'registro-numeros.csv'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const descargarCsv = () => onExportar()
 
   return (
     <section
@@ -218,6 +209,144 @@ function AsignadorNumeros({
   )
 }
 
+/**
+ * Guardar ganador de la rifa: el anfitrión escribe quién se lo lleva y el
+ * premio se descuenta SOLO al guardar. Si la persona no llegó, no guarda y
+ * el premio sigue disponible. Lo guardado se exporta a CSV por tómbola.
+ */
+function GuardarGanador({
+  ultimo,
+  premio,
+  esNombres,
+  registro,
+  orden,
+  onGuardar,
+  onExportar,
+}: {
+  ultimo: string | null
+  premio: string | null
+  esNombres: boolean
+  registro: Record<string, { nombre?: string; premio?: string }>
+  orden: string[]
+  onGuardar: (entrada: string, nombre: string) => void
+  onExportar: () => void
+}) {
+  const [objetivo, setObjetivo] = useState<string>(ultimo ?? '')
+  const [texto, setTexto] = useState<string>(
+    ultimo ? (registro[ultimo]?.nombre ?? (esNombres ? ultimo : '')) : '',
+  )
+
+  const elegir = (e: string) => {
+    setObjetivo(e)
+    setTexto(registro[e]?.nombre ?? (esNombres ? e : ''))
+  }
+
+  const guardar = (ev: React.FormEvent) => {
+    ev.preventDefault()
+    if (!objetivo) return
+    onGuardar(objetivo, texto.trim())
+  }
+
+  const guardados = orden.filter((e) => registro[e]?.nombre).length
+  const premioDelObjetivo = registro[objetivo]?.premio ?? (objetivo === ultimo ? premio : null)
+
+  return (
+    <section
+      className="mb-6 w-full max-w-sm rounded-md border-2 border-[#6b4423] bg-[#1c1208]/90 p-3 shadow-[0_10px_24px_rgba(0,0,0,.45)]"
+      aria-label="Guardar ganador"
+    >
+      <h2 className="mb-0.5 text-center font-rye text-base text-[#f3d27a]">Guardar ganador</h2>
+      <p className="mb-2 text-center font-elite text-[10px] uppercase tracking-[0.2em] text-[#a8987a]">
+        {guardados} de {orden.length} guardados
+      </p>
+
+      {objetivo ? (
+        <>
+          <div className="mb-1.5 flex items-center justify-center gap-2 rounded-md border-2 border-[#c9a227] bg-gradient-to-b from-[#2b1a0c] to-[#140d06] px-3 py-1.5">
+            <span className="shrink-0 font-elite text-[10px] uppercase leading-tight tracking-[0.2em] text-[#c9a97a]">
+              Salió
+            </span>
+            <span className="max-w-[72%] truncate font-rye text-2xl leading-none text-[#f3d27a]">
+              {objetivo}
+            </span>
+          </div>
+          {premioDelObjetivo && (
+            <p className="mb-1.5 text-center font-elite text-[11px] font-bold uppercase tracking-wide text-[#e8c877]">
+              🎁 {premioDelObjetivo}
+            </p>
+          )}
+          <form onSubmit={guardar} className="flex gap-1.5">
+            <input
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder={esNombres ? '¿Quién lo recibe?' : '¿Quién se lo lleva?'}
+              maxLength={60}
+              aria-label={`Nombre de quien recibe la entrada ${objetivo}`}
+              className="min-w-0 flex-1 rounded-md border-2 border-[#5a3a1c] bg-[#f3e6c3] px-2 py-1.5 font-elite text-sm text-[#2b1a0c] placeholder:text-[#8a6a3f]"
+            />
+            <button
+              type="submit"
+              className="rounded-md border-2 border-[#5a1010] bg-gradient-to-b from-[#c62828] to-[#8f1512] px-3 py-1.5 font-elite text-sm font-bold text-[#f3e6c3]"
+            >
+              Guardar
+            </button>
+          </form>
+          <p className="mt-1 text-center font-elite text-[10px] leading-snug text-[#a8987a]">
+            El premio se descuenta solo al guardar. Si la persona no vino, no guardes.
+          </p>
+        </>
+      ) : (
+        <p className="text-center font-elite text-xs text-[#c9a97a]">
+          Cuando salga, guarda aquí a quién le toca.
+        </p>
+      )}
+
+      {orden.length > 0 && (
+        <ul className="custom-scroll mt-3 max-h-48 overflow-y-auto rounded-sm border border-[#5a3a1c] bg-[#120b04]/60">
+          {[...orden].reverse().map((e) => {
+            const r = registro[e]
+            return (
+              <li
+                key={e}
+                className="flex items-center gap-2 border-b border-[#2b1a0c] px-2 py-1 font-elite text-[11px] last:border-b-0"
+              >
+                <span className="max-w-[38%] shrink-0 truncate font-bold text-[#f3d27a]">{e}</span>
+                <span
+                  className={`min-w-0 flex-1 truncate ${r?.nombre ? 'text-[#d8c49a]' : 'text-[#d98a72]'}`}
+                >
+                  {r?.nombre ?? 'sin guardar'}
+                </span>
+                {r?.premio && (
+                  <span className="shrink-0 truncate text-[9px] uppercase tracking-wide text-[#c9a227]">
+                    {r.premio}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => elegir(e)}
+                  className="shrink-0 rounded border border-[#5a3a1c] px-1 py-0.5 text-[9px] text-[#c9a97a]"
+                >
+                  Editar
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      <button
+        type="button"
+        onClick={onExportar}
+        disabled={guardados === 0}
+        className="mt-2 w-full rounded-md border-2 border-[#5a3a1c] bg-[#241608] px-2 py-1.5 font-elite text-[11px] text-[#e8c877] disabled:opacity-40"
+        title="Descargar los ganadores guardados en CSV"
+      >
+        Descargar CSV ({guardados})
+      </button>
+    </section>
+  )
+}
+
 export function ControllerView() {
   const {
     state,
@@ -321,14 +450,21 @@ export function ControllerView() {
   const premiosDeLaRifa = def.premiosEspecie
     ? def.premiosEspecie.reduce((s, x) => s + x.total, 0)
     : def.premios
-  const premiosDados = def.premiosEspecie
-    ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
-    : state.drawn.length
-
-  // ── Registro de números (solo en la tómbola "Registrar números") ──
+  // ── Registro de la tómbola activa: solo cuenta lo GUARDADO ──
   const registro = state.asignaciones[state.tombola] ?? {}
-  // Nombre ligado al número que acaba de salir (lo llena "Registrar números")
-  const nombreDelNumero = nombreDe(state, state.lastNumber)
+  const guardados = contarGuardados(registro)
+  // El premio se descuenta al guardar al ganador, no al cantar
+  const premiosDados = guardados
+  // Nombre ligado al número que acaba de salir (registro previo o de la rifa)
+  const nombreDelNumero = nombreDe(state, state.lastNumber, state.tombola) ?? nombreDe(state, state.lastNumber)
+
+  // Exporta a CSV los ganadores guardados de la tómbola activa
+  const exportarActivo = () => {
+    const orden = ordenDeGuardados(state.drawn, registro)
+    const csv = construirGanadoresCsv(registro, orden)
+    const fecha = new Date().toISOString().slice(0, 10)
+    descargarArchivo(`ganadores-${state.tombola}-${fecha}.csv`, csv)
+  }
 
   const busy = state.phase === 'countdown' || state.phase === 'spinning'
   const empty = state.remaining <= 0
@@ -624,6 +760,29 @@ export function ControllerView() {
             }
             setAsignacion(entrada, nombre)
           }}
+          onExportar={exportarActivo}
+        />
+      )}
+
+      {/* Guardar ganador de la rifa: el premio se descuenta al guardar */}
+      {state.tombola !== 'asignar' && (
+        <GuardarGanador
+          key={`${state.tombola}:${state.lastNumber ?? 'vacio'}`}
+          ultimo={state.lastNumber}
+          premio={state.ultimoPremio}
+          esNombres={!esNumeros}
+          registro={registro}
+          orden={state.drawn}
+          onGuardar={(entrada, nombre) => {
+            playClick()
+            try {
+              navigator.vibrate?.(50)
+            } catch {
+              // sin vibración
+            }
+            setAsignacion(entrada, nombre)
+          }}
+          onExportar={exportarActivo}
         />
       )}
 

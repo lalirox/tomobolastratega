@@ -24,8 +24,8 @@ import { applyGameAction, withState, type StateStore } from '../src/lib/tombola-
 import { decidePresentation } from '../src/lib/tombola-present'
 import { diagnoseStore, evalBody } from '../src/lib/tombola-store'
 import { TOMBOLAS, defOf } from '../src/lib/tombolas'
-import { construirRegistroMd } from '../src/lib/registro-export'
-import { nombreDe, registroDe } from '../src/lib/registro'
+import { construirGanadoresCsv } from '../src/lib/registro-export'
+import { contarGuardados, nombreDe, ordenDeGuardados, registroDe } from '../src/lib/registro'
 import type { GameState } from '../src/lib/tombola'
 
 const T = 1_700_000_000_000
@@ -339,13 +339,26 @@ describe('tómbolas', () => {
     expect(conPremio.state.phase).toBe('countdown')
   })
 
-  test('el premio se cuenta y se limpia para la siguiente tirada', () => {
+  test('el premio se apunta al cantar pero se DESCUENTA al guardar', () => {
     let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
     state = applyAction(state, 'setPremio', { premio: 'AUDIFONOS BEATS' }, T).state
     state = tirar(state, T)
+    const num = state.lastNumber as string
+
+    // cantó: se sabe qué premio tocaba, pero NO se descuenta todavía
     expect(state.ultimoPremio).toBe('AUDIFONOS BEATS')
-    expect(state.premiosUsados['AUDIFONOS BEATS']).toBe(1)
     expect(state.premio).toBeNull()
+    expect(state.premiosUsados['AUDIFONOS BEATS']).toBeUndefined()
+
+    // guardar al ganador sí lo descuenta (una sola vez aunque se edite)
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA' }, T).state
+    expect(state.premiosUsados['AUDIFONOS BEATS']).toBe(1)
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA L.' }, T).state
+    expect(state.premiosUsados['AUDIFONOS BEATS']).toBe(1)
+
+    // si la persona no vino y se borra, el premio vuelve a estar disponible
+    state = applyAction(state, 'setAsignacion', { entrada: num, nombre: '' }, T).state
+    expect(state.premiosUsados['AUDIFONOS BEATS']).toBeUndefined()
   })
 
   test('un premio que no existe se rechaza', () => {
@@ -388,22 +401,23 @@ describe('tómbolas', () => {
     expect(state.asignaciones['asignar']?.['4']).toBeUndefined()
   })
 
-  test('las rifas de premios NO permiten asignar (para no malinterpretar)', () => {
+  test('se puede guardar al ganador en cualquier rifa (números y nombres)', () => {
+    // rifa de números
     let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
     state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, T).state
     state = tirar(state, T)
     const num = state.lastNumber as string
     const res = applyAction(state, 'setAsignacion', { entrada: num, nombre: 'ANA' }, T)
-    expect(res.result).toBe('busy')
-    expect(res.state.asignaciones['especie']?.[num]?.nombre).toBeUndefined()
+    expect(res.result).toBe('ok')
+    expect(res.state.asignaciones['especie']?.[num]?.nombre).toBe('ANA')
 
-    const nombres = applyAction(
-      applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state,
-      'setAsignacion',
-      { entrada: 'GIGIO', nombre: 'X' },
-      T,
-    )
-    expect(nombres.result).toBe('busy')
+    // rifa de nombres: el ganador es el propio nombre
+    let s2 = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
+    s2 = tirar(s2, T)
+    const nombre = s2.lastNumber as string
+    const r2 = applyAction(s2, 'setAsignacion', { entrada: nombre, nombre }, T)
+    expect(r2.result).toBe('ok')
+    expect(r2.state.asignaciones['nuevos']?.[nombre]?.nombre).toBe(nombre)
   })
 
   test('el registro liga número y persona para mostrarla en las rifas', () => {
@@ -445,37 +459,32 @@ describe('tómbolas', () => {
 })
 
 // ───────────────────────── exportación ─────────────────────────
-describe('exportar el registro', () => {
-  test('arma una tabla ordenada con los números asignados', () => {
-    const md = construirRegistroMd(
+describe('exportar ganadores a CSV', () => {
+  test('una fila por guardado, en el orden de la rifa', () => {
+    const csv = construirGanadoresCsv(
       {
-        '17': { nombre: 'ANA LAURA GUTIERREZ' },
-        '4': { nombre: 'PEDRO HERNANDEZ' },
-        '73': { nombre: 'JOSE IGA' },
+        '4': { nombre: 'PEDRO HERNANDEZ', premio: 'VIAJES VALLARTA' },
+        '7': { premio: 'BOCINA JBL' }, // salió pero NO se guardó
+        '9': { nombre: 'ANA LAURA' },
       },
-      100,
-      new Date('2026-12-20T18:00:00Z'),
+      ['9', '7', '4'],
     )
-    expect(md).toContain('# Registro de números')
-    expect(md).toContain('Registrados: **3** de 100')
-    // ordenado por número, no por orden de captura
-    const pos4 = md.indexOf('| 4 | PEDRO HERNANDEZ |')
-    const pos17 = md.indexOf('| 17 | ANA LAURA GUTIERREZ |')
-    expect(pos4).toBeGreaterThan(-1)
-    expect(pos17).toBeGreaterThan(pos4)
-    expect(md).toContain('Sin asignar (97):')
+    const lineas = csv.trim().split('\n')
+    expect(lineas[0]).toBe('entrada,persona,premio')
+    expect(lineas[1]).toBe('9,ANA LAURA,')
+    expect(lineas[2]).toBe('4,PEDRO HERNANDEZ,VIAJES VALLARTA')
+    // el 7 no tiene persona: no se exporta
+    expect(lineas.length).toBe(3)
   })
 
-  test('sin registros avisa y no lista números sin asignar', () => {
-    const md = construirRegistroMd({}, 100, new Date('2026-12-20T18:00:00Z'))
-    expect(md).toContain('Registrados: **0** de 100')
-    expect(md).toContain('Todavía no hay números registrados')
-    expect(md).not.toContain('Sin asignar')
+  test('escapa comas y comillas', () => {
+    const csv = construirGanadoresCsv({ a: { nombre: 'PEREZ, JUAN "EL CHINO"' } }, ['a'])
+    expect(csv).toContain('"PEREZ, JUAN ""EL CHINO"""')
   })
 
-  test('escapa las barras del nombre para no romper la tabla', () => {
-    const md = construirRegistroMd({ '7': { nombre: 'A|B' } }, 100, new Date('2026-12-20T18:00:00Z'))
-    expect(md).toContain('| 7 | A\\|B |')
+  test('el orden de exportación pone lo cantado primero y luego el resto', () => {
+    const orden = ordenDeGuardados(['9', '4'], { '4': {}, '9': {}, '12': {}, '3': {} })
+    expect(orden).toEqual(['9', '4', '3', '12'])
   })
 })
 

@@ -16,8 +16,8 @@ import { useTombola } from '@/hooks/use-tombola'
 import type { Phase } from '@/lib/tombola'
 import { decidePresentation } from '@/lib/tombola-present'
 import { defOf } from '@/lib/tombolas'
-import { construirRegistroMd, descargarArchivo } from '@/lib/registro-export'
-import { nombreDe, registroDe } from '@/lib/registro'
+import { construirGanadoresCsv, descargarArchivo } from '@/lib/registro-export'
+import { contarGuardados, ordenDeGuardados, registroDe } from '@/lib/registro'
 import { TAMANO_MEDALLON, TAMANO_TARJETA, tamanoEntrada } from '@/lib/entrada-ui'
 import { Drum } from '@/components/tombola/drum'
 import { HistoryGrid } from '@/components/tombola/history-grid'
@@ -320,27 +320,38 @@ export function ScreenView() {
   const premiosDeLaRifa = def.premiosEspecie
     ? def.premiosEspecie.reduce((s, x) => s + x.total, 0)
     : def.premios
-  const premiosDados = def.premiosEspecie
-    ? def.premiosEspecie.reduce((s, x) => s + (state.premiosUsados[x.nombre] ?? 0), 0)
-    : state.drawn.length
+  // Registro de la tómbola activa: solo cuenta lo GUARDADO (entregado).
+  // El premio se descuenta al guardar, no al cantar.
+  const registroActivo = state.asignaciones[state.tombola] ?? {}
+  const guardados = contarGuardados(registroActivo)
+  const premiosDados = guardados
   // La tómbola de registro no reparte premios: cuenta números asignados
   const esRegistro = def.asignable === true
-  const asignados = Object.values(state.asignaciones[state.tombola] ?? {}).filter((x) => x.nombre)
-    .length
-  // Registro de números (herramienta interna) para exportarlo
+  const asignados = guardados
+  // Registro previo de números (herramienta interna) para resolver nombres
   const registroNumeros = registroDe(state)
-  const registradosTotal = Object.values(registroNumeros).filter((x) => x.nombre).length
-  // Si el número está ligado a una persona (Registrar números), se muestra
-  // su nombre en lugar del número en las rifas.
-  const nombreDelUltimo = nombreDe(state, state.lastNumber)
-  const nombreDelGanador = nombreDe(state, winnerNumber)
-  const hayRegistro = registradosTotal > 0
+  const registradosTotal = contarGuardados(registroNumeros)
+  // Nombre de una entrada: primero lo guardado en esta rifa, luego el
+  // registro previo de "Registrar números"
+  const nombreDeEntrada = (n: string | null): string | null => {
+    if (!n) return null
+    return (
+      state.asignaciones[state.tombola]?.[n]?.nombre ??
+      state.asignaciones['asignar']?.[n]?.nombre ??
+      null
+    )
+  }
+  const nombreDelUltimo = nombreDeEntrada(state.lastNumber)
+  const nombreDelGanador = nombreDeEntrada(winnerNumber)
+  const hayRegistro = registradosTotal > 0 || guardados > 0
   // Con registro cargado, "Últimos cantados" usa píldoras con el nombre
   const usaPills = !esNumeros || hayRegistro
+  // Exporta a CSV los ganadores guardados de la tómbola activa
   const exportarRegistro = () => {
-    const md = construirRegistroMd(registroNumeros, defOf('asignar').entradas.length)
+    const orden = ordenDeGuardados(state.drawn, registroActivo)
+    const csv = construirGanadoresCsv(registroActivo, orden)
     const fecha = new Date().toISOString().slice(0, 10)
-    descargarArchivo(`registro-numeros-${fecha}.md`, md)
+    descargarArchivo(`ganadores-${state.tombola}-${fecha}.csv`, csv)
   }
 
   // Lista legible "número — nombre" para el panel izquierdo del registro
@@ -494,16 +505,16 @@ export function ScreenView() {
             <button
               type="button"
               onClick={exportarRegistro}
-              disabled={registradosTotal === 0}
+              disabled={guardados === 0}
               className="inline-flex items-center gap-2 rounded-md border-2 border-[#8a6a1c] bg-[#2b1a0c] px-3 py-1.5 font-elite text-sm text-[#e8c877] shadow transition hover:bg-[#3b2314] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-              aria-label="Exportar el registro de números a un archivo Markdown"
-              title="Descarga un .md con quién tiene cada número"
+              aria-label={`Exportar a CSV los ganadores guardados de ${def.nombre}`}
+              title={`Descarga un .csv con los ganadores guardados de ${def.nombre}`}
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Exportar registro</span>
-              {registradosTotal > 0 && (
+              <span className="hidden sm:inline">Exportar CSV</span>
+              {guardados > 0 && (
                 <span className="rounded-full bg-[#8a6a1c] px-1.5 text-[10px] font-bold text-[#2b1a0c]">
-                  {registradosTotal}
+                  {guardados}
                 </span>
               )}
             </button>
@@ -732,7 +743,7 @@ export function ScreenView() {
             ) : (
               <ul className={usaPills ? 'flex flex-col gap-1.5' : 'flex flex-wrap gap-2'}>
                 {recent.map((n, i) => {
-                  const nombre = esNumeros ? nombreDe(state, n) : null
+                  const nombre = esNumeros ? nombreDeEntrada(n) : null
                   const etiqueta = nombre ? `${n} · ${nombre}` : n
                   return (
                     <li
