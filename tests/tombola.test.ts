@@ -20,7 +20,12 @@ import {
   COUNTDOWN_MS,
   SPIN_MS,
 } from '../src/lib/tombola-engine'
-import { applyGameAction, withState, type StateStore } from '../src/lib/tombola-cycle'
+import {
+  applyGameAction,
+  parseState,
+  withState,
+  type StateStore,
+} from '../src/lib/tombola-cycle'
 import { decidePresentation } from '../src/lib/tombola-present'
 import { diagnoseStore, evalBody } from '../src/lib/tombola-store'
 import { TOMBOLAS, defOf } from '../src/lib/tombolas'
@@ -111,55 +116,24 @@ describe('motor del juego', () => {
     expect(state.remaining).toBe(0)
   })
 
-  test('la lista del jefe sale primero y en el orden programado', () => {
-    const cola = [7, 42, 13]
-    let state = freshState()
-    state = applyAction(state, 'setTombola', { tombola: 'especie' }, T).state
-    state = applyAction(state, 'setQueue', { entradas: cola.map(String) }, T).state
-    const salida: string[] = []
-    for (let i = 0; i < cola.length; i++) {
-      const t0 = T + i * 100_000
-      state = applyAction(state, 'setPremio', { premio: 'BOCINA JBL' }, t0).state
-      state = tirar(state, t0)
-      salida.push(state.lastNumber as string)
-    }
-    expect(salida).toEqual(['7', '42', '13'])
-    expect(state.fixedQueue).toEqual([])
-  })
+  test('no existe lista programada: el orden siempre sale del azar', () => {
+    // Un estado guardado viejo con la antigua cola queda limpio al leerlo
+    const viejo = JSON.stringify({ ...freshState(), fixedQueue: ['7', '42'] })
+    const leido = parseState(viejo) as unknown as Record<string, unknown>
+    expect('fixedQueue' in leido).toBe(false)
 
-  test('la lista del jefe ignora duplicados, inválidos y ya cantados', () => {
-    let state = applyAction(freshState(), 'setTombola', { tombola: 'especie' }, T).state
-    state = { ...state, drawn: ['5'] }
-    state = applyAction(state, 'setQueue', { entradas: ['5', '5', '0', '101', '-3', 'x', '9'] }, T).state
-    expect(state.fixedQueue).toEqual(['9'])
-  })
+    // Y el estado nuevo no tiene ese campo
+    expect('fixedQueue' in freshState()).toBe(false)
 
-  test('la lista del jefe también funciona con nombres', () => {
-    let state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
-    const nombres = ['LORENA QUINTERO RUIZ', 'ALEXA HIDALGO CRUZ']
-    state = applyAction(state, 'setQueue', { entradas: nombres }, T).state
-    expect(state.fixedQueue).toEqual(nombres)
-
-    const salida: string[] = []
-    for (let i = 0; i < nombres.length; i++) {
-      const t0 = T + i * 100_000
-      state = tirar(state, t0)
-      salida.push(state.lastNumber as string)
-    }
-    expect(salida).toEqual(nombres)
-    expect(state.fixedQueue).toEqual([])
-  })
-
-  test('al cambiar de tómbola la lista se queda solo con lo que existe ahí', () => {
-    let state = applyAction(freshState(), 'setTombola', { tombola: 'nuevos' }, T).state
-    state = applyAction(state, 'setQueue', { entradas: ['GIGIO'] }, T).state
-    expect(state.fixedQueue).toEqual([])
-    state = applyAction(state, 'setTombola', { tombola: 'cinco-siete' }, T).state
-    state = applyAction(state, 'setQueue', { entradas: ['GIGIO', 'PAOLA GLZ'] }, T).state
-    expect(state.fixedQueue).toEqual(['GIGIO', 'PAOLA GLZ'])
-    // a otra rifa no se lleva la lista
-    state = applyAction(state, 'setTombola', { tombola: 'mas-once' }, T).state
-    expect(state.fixedQueue).toEqual([])
+    // Aunque alguien cuele entradas en el payload de setTombola, se ignoran
+    const res = applyAction(
+      freshState(),
+      'setTombola',
+      { tombola: 'especie', entradas: ['7'] } as never,
+      T,
+    )
+    expect(res.state.drawn).toEqual([])
+    expect('fixedQueue' in (res.state as unknown as Record<string, unknown>)).toBe(false)
   })
 
   test('la sirena dura 3.5 s y luego la pantalla vuelve al reposo', () => {
@@ -218,14 +192,11 @@ describe('motor del juego', () => {
     expect(alerta.phase).toBe('alert')
   })
 
-  test('la nueva ronda limpia historial y lista del jefe', () => {
-    let state = freshState()
-    state = applyAction(state, 'setQueue', { numbers: [1, 2] }, T).state
-    state = { ...state, drawn: ['1', '2', '3'], lastNumber: '3', phase: 'revealed' }
+  test('la nueva ronda limpia el historial', () => {
+    const state = { ...freshState(), drawn: ['1', '2', '3'], lastNumber: '3', phase: 'revealed' as const }
     const limpio = applyAction(state, 'reset', {}, T).state
     expect(limpio.drawn).toEqual([])
     expect(limpio.lastNumber).toBeNull()
-    expect(limpio.fixedQueue).toEqual([])
     expect(limpio.remaining).toBe(defOf('especie').entradas.length)
     expect(limpio.phase).toBe('idle')
   })

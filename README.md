@@ -24,11 +24,6 @@ progreso: se puede cambiar de rifa y volver sin perder lo cantado.
 En **premios en especie** el anfitrión elige el premio antes de cada tirada
 (el sistema no deja cantar sin premio).
 
-La **lista del jefe** (`/?lista`) también respeta la tómbola: ahí se elige
-cuál está en juego y se programa el orden de sus entradas —sirve igual para
-números ("7") que para nombres ("GIGIO")—. Al cambiar de rifa la lista se
-limpia, porque las entradas son de la tómbola anterior.
-
 **Registrar números** es una herramienta interna, aparte de las rifas: sirve
 para dejar anotado quién tiene cada número. Tiene su propia cuadrícula de
 100 en el celular; se toca un número (o se canta) y se escribe el nombre.
@@ -64,20 +59,21 @@ siguiente tirada. Los que quedaron sin guardar se ven en rojo en la lista
 |---|---|---|
 | 🖥️ Pantalla grande | `/` | Se proyecta: tambor, historial, marcador, ganador a pantalla completa |
 | 📱 Control remoto | `/?control` | El celular del anfitrión: elige la tómbola, canta, alerta, bloquea |
-| 🤠 La lista del jefe | `/?lista` | Privado: elige la tómbola y programa qué sale y en qué orden (números o nombres) |
+
+No existe forma de programar quién sale: el sorteo es siempre al azar.
 
 ## Los QR guardados no cambian nunca
 
 Los códigos QR ya están impresos/guardados fuera del sistema, así que la web
 ya no muestra ningún QR. Lo que garantiza que sigan sirviendo para siempre:
 
-- Las **rutas de destino son permanentes**: `/?control` y `/?lista`.
-  No se renombran ni se eliminan en ninguna versión futura.
-- Si algún día necesitas volver a generar los PNG (por ejemplo si cambias de
-  dominio en Vercel), siguen disponibles en:
-  `tombolastratega.vercel.app/api/qr/control.png?download=1` y `tombolastratega.vercel.app/api/qr/lista.png?download=1`.
-  El QR se genera con el dominio por el que entres, apuntando siempre a esas
-  mismas rutas.
+- La **ruta de destino es permanente**: `/?control`.
+  No se renombra ni se elimina en ninguna versión futura.
+- Si algún día necesitas volver a generar el PNG (por ejemplo si cambias de
+  dominio en Vercel), sigue disponible en:
+  `tombolastratega.vercel.app/api/qr/control.png?download=1`.
+  El QR se genera con el dominio por el que entres, apuntando siempre a esa
+  misma ruta.
 
 > Nota: si tus QR guardados se generaron con un dominio distinto al de la
 > instalación final (por ejemplo el de pruebas), vuelve a descargar los PNG
@@ -206,16 +202,16 @@ Estas son las invariantes del juego en vivo. Cada una está cubierta por
    calculado en local: si no, el cliente vería un número que no es el
    que quedó en el almacén.
 5. **Los contadores solo crecen** (`alertSeq`, `lockSeq`, `revealSeq`).
-   "Nueva Ronda" limpia el historial y la lista del jefe, pero no los
+   "Nueva Ronda" limpia el historial, pero no los
    contadores: si los reiniciara, una pantalla con la página abierta
    volvería a mostrar el último número.
 
 ## Arquitectura
 
-- **Next.js App Router + TypeScript + Tailwind 4** — las 4 vistas y la API.
+- **Next.js App Router + TypeScript + Tailwind 4** — las vistas y la API.
 - **`/api/tombola`** — estado del juego compartido:
   - `GET` → `{state, store}` (avanza el reloj: conteo 5→0, giro 1.9 s, sirena 3.5 s).
-  - `POST` `{action}` → `press` · `alert` · `toggleLock` · `lock` · `unlock` · `reset` · `setQueue` · `setTombola` · `setPremio`.
+  - `POST` `{action}` → `press` · `alert` · `toggleLock` · `lock` · `unlock` · `reset` · `setTombola` · `setPremio` · `setAsignacion`.
     `toggleLock` es el interruptor de BLOQUEAR/DESBLOQUEAR PANTALLA; la pantalla
     manda `lock` al auto-bloquearse y `unlock` cuando la despiertan.
     `setTombola` cambia la rifa activa (conserva el progreso de cada una) y
@@ -251,5 +247,4 @@ Estas son las invariantes del juego en vivo. Cada una está cubierta por
   (foco, teclado, ARIA), sin estilos: el diálogo de "Nueva Ronda" y el
   interruptor de sonido. Los estilos siguen siendo nuestros. Documentación
   local: `node_modules/@ui-sdk/react/docs/llms.txt`. La versión es beta.
-- Contraseña del QR oculto del jefe: `Strategapool_2026`.
 

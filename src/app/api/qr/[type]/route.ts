@@ -1,11 +1,10 @@
 import QRCode from 'qrcode'
 
 // ─────────────────────────────────────────────────────────────
-// QRs FIJOS como archivos permanentes:
+// QR FIJO como archivo permanente:
 //   /api/qr/control.png  → QR del control remoto (/?control)
-//   /api/qr/lista.png    → QR de la lista del jefe (/?lista)
-// El enlace que codifican nunca cambia, así que estos archivos se
-// pueden guardar una vez y servirán siempre.
+// El enlace que codifica nunca cambia, así que el archivo se puede
+// guardar una vez y servirá siempre.
 // ─────────────────────────────────────────────────────────────
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +13,6 @@ const QR_COLOR = { dark: '#2b1a0c', light: '#f7f1df' } as const
 
 const TYPES: Record<string, { path: string; filename: string }> = {
   'control.png': { path: '/?control', filename: 'QR-control-remoto-stratega.png' },
-  'lista.png': { path: '/?lista', filename: 'QR-lista-del-jefe-stratega.png' },
 }
 
 export async function GET(
@@ -24,7 +22,7 @@ export async function GET(
   const { type } = await params
   const conf = TYPES[type]
   if (!conf) {
-    return new Response('QR no encontrado. Usa /api/qr/control.png o /api/qr/lista.png', {
+    return new Response('QR no encontrado. Usa /api/qr/control.png', {
       status: 404,
     })
   }

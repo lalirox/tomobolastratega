@@ -135,13 +135,6 @@ export function useTombola(role: Role) {
 
   const reset = useCallback(() => void send('reset'), [send])
 
-  // El jefe programa la lista de entradas que saldrán (modo dirigido):
-  // números ("7") o nombres ("ANA LAURA GUTIERREZ")
-  const sendQueue = useCallback(
-    (entradas: string[]) => void send('setQueue', { entradas }),
-    [send],
-  )
-
   // Cambiar de tómbola desde el celular (cada una guarda su progreso)
   const setTombola = useCallback(
     (tombola: string) => void send('setTombola', { tombola }),
@@ -168,7 +161,6 @@ export function useTombola(role: Role) {
     press,
     sendAlert,
     reset,
-    sendQueue,
     lockScreen,
     unlockScreen,
     toggleLock,

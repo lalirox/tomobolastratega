@@ -58,10 +58,11 @@ export function parseState(raw: string | null): GameState {
       const progress =
         parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {}
 
+      // Se listan los campos a propósito: así cualquier dato viejo del
+      // estado (como la antigua lista programada) queda descartado.
       return {
-        ...INITIAL_STATE,
-        ...parsed,
-        tombola,
+        phase: parsed.phase,
+        countdown: typeof parsed.countdown === 'number' ? parsed.countdown : 0,
         drawn,
         lastNumber: parsed.lastNumber == null ? null : String(parsed.lastNumber),
         // total/remaining siempre derivados de la tómbola activa
@@ -75,7 +76,7 @@ export function parseState(raw: string | null): GameState {
         locked: parsed.locked === true,
         revealSeq: typeof parsed.revealSeq === 'number' ? parsed.revealSeq : 0,
         phaseStart: typeof parsed.phaseStart === 'number' ? parsed.phaseStart : 0,
-        fixedQueue: Array.isArray(parsed.fixedQueue) ? parsed.fixedQueue.map(String) : [],
+        tombola,
         progress,
         premio: typeof parsed.premio === 'string' ? parsed.premio : null,
         premiosUsados:
@@ -150,8 +151,6 @@ export async function applyGameAction(
   store: StateStore,
   action: ActionName,
   payload: {
-    numbers?: unknown
-    entradas?: unknown
     tombola?: unknown
     premio?: unknown
     entrada?: unknown

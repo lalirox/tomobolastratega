@@ -24,8 +24,6 @@ export interface GameState {
   locked: boolean
   /** Contador de entradas cantadas: al cambiar, la pantalla abre el overlay */
   revealSeq: number
-  /** Lista del jefe: próximas entradas que saldrán, en orden (números o nombres) */
-  fixedQueue: string[]
   /** Momento (epoch ms) en que arrancó la fase actual */
   phaseStart: number
   /** Tómbola activa (ver src/lib/tombolas.ts) */
@@ -58,7 +56,6 @@ export const INITIAL_STATE: GameState = {
   lockSeq: 0,
   locked: false,
   revealSeq: 0,
-  fixedQueue: [],
   phaseStart: 0,
   tombola: DEFAULT_TOMBOLA,
   progress: {},

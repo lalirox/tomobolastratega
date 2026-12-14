@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { Download, ListOrdered, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react'
+import { Download, RotateCcw, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react'
 import { Toggle, ToggleIcon } from '@ui-sdk/react/toggle'
 import {
   AlertDialog,
@@ -476,16 +476,6 @@ export function ScreenView() {
 
           {/* Controles de la pantalla */}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* Insignia de la lista programada (solo visible si el jefe activó su lista) */}
-            {state.fixedQueue.length > 0 && (
-              <span
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#8a6a1c] bg-[#2b2210] px-3 py-1 font-elite text-xs font-bold text-[#e8c877]"
-                role="status"
-              >
-                <ListOrdered className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="hidden md:inline">Lista del jefe:</span> {state.fixedQueue.length}
-              </span>
-            )}
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-elite text-xs ${
                 connected

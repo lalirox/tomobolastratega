@@ -5,8 +5,9 @@
 //
 //  GET  /api/tombola          → { state }  (avanza el reloj del juego)
 //  POST /api/tombola          → { result, state }
-//       body: { action: 'press' | 'alert' | 'lock' | 'reset' | 'setQueue',
-//               numbers?: number[] }
+//       body: { action: 'press' | 'alert' | 'lock' | 'unlock' | 'toggleLock'
+//                       | 'reset' | 'setTombola' | 'setPremio' | 'setAsignacion',
+//               tombola?, premio?, entrada?, nombre? }
 //
 // El estado vive en Upstash Redis (REST) cuando se definen
 // UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN — imprescindible
@@ -53,9 +54,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  let body: { action?: string; numbers?: unknown }
+  let body: { action?: string; tombola?: unknown; premio?: unknown; entrada?: unknown; nombre?: unknown }
   try {
-    body = (await req.json()) as { action?: string; numbers?: unknown }
+    body = (await req.json()) as typeof body
   } catch {
     return NextResponse.json({ error: 'bad-json' }, { status: 400, headers: NO_STORE })
   }
@@ -69,7 +70,6 @@ export async function POST(req: NextRequest) {
       'unlock',
       'toggleLock',
       'reset',
-      'setQueue',
       'setTombola',
       'setPremio',
       'setAsignacion',
@@ -80,12 +80,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const { result, state } = await applyGameAction(store, action, {
-      numbers: body?.numbers,
-      entradas: (body as { entradas?: unknown })?.entradas,
-      tombola: (body as { tombola?: unknown })?.tombola,
-      premio: (body as { premio?: unknown })?.premio,
-      entrada: (body as { entrada?: unknown })?.entrada,
-      nombre: (body as { nombre?: unknown })?.nombre,
+      tombola: body?.tombola,
+      premio: body?.premio,
+      entrada: body?.entrada,
+      nombre: body?.nombre,
     })
     return NextResponse.json({ result, state, store: storeStatus() }, { headers: NO_STORE })
   } catch {

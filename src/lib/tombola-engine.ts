@@ -26,7 +26,6 @@ export type ActionName =
   | 'unlock'
   | 'toggleLock'
   | 'reset'
-  | 'setQueue'
   | 'setTombola'
   | 'setPremio'
   | 'setAsignacion'
@@ -35,9 +34,6 @@ export type ActionName =
 export type ActionResult = 'ok' | 'busy' | 'empty' | 'sin-premio'
 
 export interface ActionPayload {
-  numbers?: unknown
-  /** Lista del jefe: entradas programadas en orden (números o nombres) */
-  entradas?: unknown
   tombola?: unknown
   premio?: unknown
   entrada?: unknown
@@ -58,7 +54,6 @@ export function freshState(): GameState {
     lockSeq: 0,
     locked: false,
     revealSeq: 0,
-    fixedQueue: [],
     phaseStart: 0,
     tombola: DEFAULT_TOMBOLA,
     progress: {},
@@ -117,24 +112,15 @@ export function advance(state: GameState, now: number): GameState {
     if (now - state.phaseStart < SPIN_MS) return state
 
     const def = defOf(state.tombola)
-    // La lista del jefe manda: sale la siguiente entrada programada que
-    // siga en el tambor (sirve para números y para nombres)
-    const fijo = state.fixedQueue.find(
-      (e) => !state.drawn.includes(e) && def.entradas.includes(e),
-    )
-
-    let picked: string
-    if (fijo !== undefined) {
-      picked = fijo
-    } else {
-      const pool = def.entradas.filter((e) => !state.drawn.includes(e))
-      // Sin entradas en el tambor no hay nada que cantar: la ronda se cierra
-      if (pool.length === 0) {
-        return { ...state, phase: 'idle', countdown: 0, phaseStart: 0 }
-      }
-      const seed = (state.phaseStart ^ Math.imul(state.drawn.length + 1, 0x9e3779b1)) >>> 0
-      picked = pickFromPool(pool, seed)
+    // Sale al azar (con semilla del propio estado, para que dos lecturas
+    // simultáneas elijan lo mismo): nadie programa quién sale.
+    const pool = def.entradas.filter((e) => !state.drawn.includes(e))
+    // Sin entradas en el tambor no hay nada que cantar: la ronda se cierra
+    if (pool.length === 0) {
+      return { ...state, phase: 'idle', countdown: 0, phaseStart: 0 }
     }
+    const seed = (state.phaseStart ^ Math.imul(state.drawn.length + 1, 0x9e3779b1)) >>> 0
+    const picked = pickFromPool(pool, seed)
 
     const drawn = [...state.drawn, picked]
     // Premio en especie que se entrega con esta entrada (si aplica)
@@ -160,7 +146,6 @@ export function advance(state: GameState, now: number): GameState {
       lastNumber: picked,
       remaining: def.entradas.length - drawn.length,
       progress: { ...state.progress, [state.tombola]: drawn },
-      fixedQueue: fijo !== undefined ? state.fixedQueue.filter((e) => e !== fijo) : state.fixedQueue,
       revealSeq: state.revealSeq + 1,
       phaseStart: 0,
       ultimoPremio: premio,
@@ -178,7 +163,7 @@ export function advance(state: GameState, now: number): GameState {
 }
 
 /**
- * Aplica una acción manual (botones del celular / del jefe).
+ * Aplica una acción manual (botones del celular del anfitrión).
  */
 export function applyAction(
   state: GameState,
@@ -263,9 +248,6 @@ export function applyAction(
           lastNumber: drawn.length > 0 ? drawn[drawn.length - 1] : null,
           remaining: def.entradas.length - drawn.length,
           total: def.entradas.length,
-          // La lista es de la tómbola anterior: solo sobrevive lo que
-          // también exista en la nueva
-          fixedQueue: state.fixedQueue.filter((e) => def.entradas.includes(e)),
           premio: null,
           ultimoPremio: null,
           phase: 'idle',
@@ -321,9 +303,9 @@ export function applyAction(
     }
 
     case 'reset': {
-      // Nueva ronda de la tómbola ACTIVA: se borra su historial y la lista
-      // del jefe. Los contadores (alertas, bloqueos, revelaciones) siguen
-      // creciendo y la pantalla queda despierta.
+      // Nueva ronda de la tómbola ACTIVA: se borra su historial. Los
+      // contadores (alertas, bloqueos, revelaciones) siguen creciendo y la
+      // pantalla queda despierta.
       const def = defOf(state.tombola)
       return {
         state: {
@@ -333,7 +315,6 @@ export function applyAction(
           drawn: [],
           lastNumber: null,
           remaining: def.entradas.length,
-          fixedQueue: [],
           phaseStart: 0,
           locked: false,
           premio: null,
@@ -344,27 +325,6 @@ export function applyAction(
         },
         result: 'ok',
       }
-    }
-
-    case 'setQueue': {
-      // Lista del jefe: se descartan entradas que no existan en la tómbola
-      // activa, duplicados y lo ya cantado. Vale para números y nombres.
-      const def = defOf(state.tombola)
-      const raw = Array.isArray(payload?.entradas)
-        ? payload.entradas
-        : Array.isArray(payload?.numbers)
-          ? payload.numbers
-          : []
-      const seen = new Set<string>()
-      const clean: string[] = []
-      for (const item of raw) {
-        const e = String(item)
-        if (!def.entradas.includes(e)) continue
-        if (seen.has(e) || state.drawn.includes(e)) continue
-        seen.add(e)
-        clean.push(e)
-      }
-      return { state: { ...state, fixedQueue: clean }, result: 'ok' }
     }
 
     default:
